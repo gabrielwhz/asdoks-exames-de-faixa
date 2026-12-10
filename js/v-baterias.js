@@ -5,6 +5,7 @@
 // - Cada grupo de atletas começa numa mesa (Kihon).
 // - A cada giro do mestre, todos os grupos andam uma mesa: Katá com outro examinador, depois Kumitê com outro.
 
+import { graficoTemposHTML } from "./grafico-tempos.js";
 import { sb, $, $$, esc, cmpNome, cmpAtleta, norm, toast, modal, confirmar, comBotao, faixaHTML, faixaIdx,
   COMP, FASES, lerNota, fmtNota, fmtMedia, ICONE, pedirSenha } from "./lib.js";
 import { bateriaDe, mesaDe, mesasDaBateria, mesasAtivas, cronHTML, atletasDoGrupo, atletasDaBateria, nomeMembro, statusHTML,
@@ -59,6 +60,7 @@ function renderLista(X, el) {
     ${X.mestre && ui.gerar ? geradorHTML(X, sem) : ""}
     <div id="batLista">${X.baterias.length ? X.baterias.map(b => cartaoBateria(X, b)).join("") : `<div class="vazio"><h3>Nenhuma bateria ainda</h3>
       <p>${X.mestre ? "Cadastre os atletas e toque em <b>Gerar baterias</b> para dividir por graduação, examinadores e atletas por mesa." : "O professor mestre ainda não montou as baterias."}</p></div>`}</div>
+    ${graficoTemposHTML(X)}
     ${sem.length ? `<section class="cartao"><h2>Sem bateria (${sem.length})</h2>
       ${X.mestre ? `<p class="mut peq">Toque num atleta para colocá-lo num grupo.</p>` : ""}
       <ul class="lista">${sem.map(a => linhaAtleta(X, a, null)).join("")}</ul></section>` : ""}
@@ -529,11 +531,11 @@ function botoesStatus(b) {
     case "preparando":
       return bt("em_andamento", "Iniciar bateria", "verde", ICONE.play) + bt("apagar", `${ICONE.lixo} Apagar bateria`, "alt");
     case "em_andamento":
-      return bt("pausada", "Pausar", "alt", ICONE.pausa);
+      return bt("pausada", "Pausar", "alt", ICONE.pausa) + bt("reiniciar", "Reiniciar bateria", "alt", ICONE.setas);
     case "pausada":
-      return bt("em_andamento", "Retomar", "verde", ICONE.play);
+      return bt("em_andamento", "Retomar", "verde", ICONE.play) + bt("reiniciar", "Reiniciar bateria", "alt", ICONE.setas);
     default:
-      return bt("em_andamento", "Reabrir bateria", "alt") + bt("apagar", `${ICONE.lixo} Apagar bateria`, "alt");
+      return bt("em_andamento", "Reabrir bateria", "alt") + bt("reiniciar", "Reiniciar bateria", "alt", ICONE.setas) + bt("apagar", `${ICONE.lixo} Apagar bateria`, "alt");
   }
 }
 
@@ -633,6 +635,28 @@ async function mudarStatus(X, b, st, bt) {
 
       X.sub = null;
       location.hash = `#/exame/${X.id}/baterias`;
+      await atualizar(X);
+    });
+  }
+
+  if (st === "reiniciar") {
+    if (!await pedirSenha({
+      titulo: "Reiniciar bateria",
+      texto: `Reiniciar <b>${esc(b.nome)}</b> do zero? Isso apaga as notas de ${b.notas.map(c => COMP[c]).join(", ")}, as confirmações, as faltas, os resultados e o cronômetro, e volta a bateria para “aguardando início”.<br><br>Os atletas continuam nos mesmos grupos e a nota teórica não muda.<br><br>Para confirmar, digite a senha da sua conta.`,
+      ok: "Reiniciar",
+      email: X.perfil.email
+    })) {
+      return;
+    }
+
+    return comBotao(bt, async () => {
+      const { error } = await sb.rpc("reiniciar_bateria", { p_bateria: b.id });
+
+      if (error) {
+        throw error;
+      }
+
+      toast(`${b.nome} reiniciada. Toque em Iniciar quando estiver pronto.`);
       await atualizar(X);
     });
   }

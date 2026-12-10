@@ -1188,3 +1188,66 @@ button.fase:disabled { cursor: default; }
 }
 
 .linha-atleta .sep { color: var(--mut); }
+
+/* ---------------------------------------------------------------- gráfico de tempos */
+
+.tempos-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.tempos-resumo div {
+  display: grid;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  padding: 8px 12px;
+}
+
+.tempos-resumo small { color: var(--mut); font-weight: 600; font-size: .78rem; }
+.tempos-resumo b { font: 700 1.35rem var(--display); font-variant-numeric: tabular-nums; }
+
+.barras { display: grid; gap: 8px; }
+
+.barra-linha {
+  display: grid;
+  grid-template-columns: minmax(90px, 220px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.barra-rotulo {
+  font-weight: 600;
+  font-size: .9rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barra-trilho {
+  height: 18px;
+  border-radius: 6px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.barra-trilho i {
+  display: block;
+  height: 100%;
+  background: var(--navy);
+  border-radius: 5px;
+}
+
+.barra-trilho i.andando {
+  background: repeating-linear-gradient(45deg, var(--verde), var(--verde) 8px, #2FA86C 8px, #2FA86C 16px);
+}
+
+.barra-valor { font: 700 1rem var(--display); font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+
+@media (max-width: 520px) {
+  .barra-linha { grid-template-columns: 1fr auto; }
+  .barra-rotulo { grid-column: 1 / -1; }
+}

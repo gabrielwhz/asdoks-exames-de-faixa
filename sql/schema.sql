@@ -747,6 +747,26 @@ begin
   update public.mesas set ativa = true where id = m.id;
 end $$;
 
+-- Reinicia a bateria do zero: apaga notas de Kihon/Katá/Kumitê, confirmações, resultados,
+-- faltas e o cronômetro, e volta para "aguardando início". Atletas, grupos e mesas continuam.
+create or replace function public.reiniciar_bateria(p_bateria uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare b public.baterias;
+begin
+  select * into b from public.baterias where id = p_bateria;
+  if not found or not public.e_mestre(b.exame_id) then
+    raise exception 'Só o professor mestre pode reiniciar a bateria.';
+  end if;
+
+  delete from public.confirmacoes where bateria_id = b.id;
+  delete from public.notas where atleta_id in (select id from public.atletas where bateria_id = b.id);
+  delete from public.resultados where bateria_id = b.id;
+  update public.atletas set faltou = false where bateria_id = b.id and faltou;
+  update public.baterias
+     set status = 'preparando', fase = notas[1], iniciada_em = null, finalizada_em = null
+   where id = b.id;
+end $$;
+
 -- Avaliador confirma que preencheu todas as notas da fase atual na mesa dele.
 create or replace function public.confirmar_mesa(p_mesa uuid, p_fase text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -873,6 +893,8 @@ grant execute on function public.e_membro(uuid) to authenticated;
 grant execute on function public.lancar_nota(uuid, text, numeric) to authenticated;
 revoke all on function public.confirmar_mesa(uuid, text) from public, anon;
 revoke all on function public.desativar_mesa(uuid) from public, anon;
+revoke all on function public.reiniciar_bateria(uuid) from public, anon;
+grant execute on function public.reiniciar_bateria(uuid) to authenticated;
 revoke all on function public.reativar_mesa(uuid) from public, anon;
 grant execute on function public.desativar_mesa(uuid) to authenticated;
 grant execute on function public.reativar_mesa(uuid) to authenticated;

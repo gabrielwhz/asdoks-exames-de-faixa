@@ -4,6 +4,7 @@ import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, fmtMedia, COMP, r
 import { atletasDaBateria, nomeMembro, mesaDe, cronHTML } from "./exame.js";
 import { baixarPDF } from "./pdf.js";
 import { baixarFichas } from "./fichas-pdf.js";
+import { graficoTemposHTML } from "./grafico-tempos.js";
 
 const SIT = {
   aprovado: { t: "Aprovado", c: "verde" },
@@ -46,6 +47,7 @@ export function render(X, el) {
       <div class="cartao num-card ouro"><b>${conta("incompleto")}</b><span>Notas faltando</span></div>
     </div>
     ${pend.length ? `<p class="mut">Aguardando finalizar: ${pend.map(b => esc(b.nome)).join(", ")}.</p>` : ""}
+    ${graficoTemposHTML(X)}
     ${fin.length ? `<div class="linha quebra filtros">
         <input type="search" id="rBusca" class="cresce" placeholder="Buscar atleta" value="${esc(ui.busca)}" aria-label="Buscar atleta">
         <select id="rProf" aria-label="Filtrar por professor"><option value="">Todos os professores</option>
