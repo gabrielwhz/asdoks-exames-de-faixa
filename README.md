@@ -198,7 +198,7 @@ Os aplicativos funcionam exatamente como o site, com a mesma conta e tudo ao viv
 
 **Mac:** abra o arquivo e arraste o Exame de Faixa para **Aplicativos**. Na primeira vez, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 
-**iPhone e iPad:** abra **[o Exame de Faixa](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** no **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O ícone aparece na tela inicial e o sistema abre em tela cheia, como um aplicativo.
+**iPhone e iPad:** abra o **[Exame de Faixa](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** no **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O ícone aparece na tela inicial e o sistema abre em tela cheia, como um aplicativo.
 
 > No celular, o botão **Baixar PDF** abre a janela de compartilhar: dá para salvar em Arquivos ou mandar pelo WhatsApp.
 
