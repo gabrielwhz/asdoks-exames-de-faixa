@@ -18,6 +18,7 @@ Tudo roda de graça: **Supabase** (banco de dados, login e tempo real) + **GitHu
 1. No projeto novo: **SQL Editor → New query**.
 2. Cole o conteúdo inteiro de `sql/schema.sql` e clique em **Run**.
 3. Deve aparecer "Success". Pode rodar de novo no futuro se eu mandar uma versão nova: ele não apaga dados.
+4. Se aparecer "Você não tem permissão" no site, rode o `schema.sql` mais atual de novo: ele libera as tabelas para o site (desde 2026 o Supabase não faz isso sozinho).
 
 ## 3. Ligar o site ao Supabase
 

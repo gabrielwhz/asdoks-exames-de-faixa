@@ -31,6 +31,12 @@ drop trigger if exists ao_criar_usuario on auth.users;
 create trigger ao_criar_usuario after insert on auth.users
   for each row execute function public.criar_perfil();
 
+-- Contas criadas antes de rodar este arquivo também ganham perfil.
+insert into public.profiles (id, nome, email)
+select id, coalesce(nullif(trim(raw_user_meta_data->>'nome'), ''), split_part(email, '@', 1)), lower(email)
+from auth.users
+on conflict (id) do nothing;
+
 -- ---------------------------------------------------------------------
 -- TABELAS
 -- ---------------------------------------------------------------------
@@ -373,6 +379,23 @@ create trigger perfil_nome after update on public.profiles
   for each row execute function public.trg_perfil_nome();
 
 -- ---------------------------------------------------------------------
+-- ACESSO PELO SITE
+-- Desde 2026 o Supabase não libera tabelas novas automaticamente para o site.
+-- Só usuários logados (authenticated) acessam; as regras de RLS abaixo decidem
+-- quais linhas cada professor vê e pode mudar.
+-- ---------------------------------------------------------------------
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.profiles, public.exames, public.exame_membros, public.exame_convites,
+  public.baterias, public.mesas, public.atletas, public.notas, public.resultados
+  to authenticated;
+revoke all on
+  public.profiles, public.exames, public.exame_membros, public.exame_convites,
+  public.baterias, public.mesas, public.atletas, public.notas, public.resultados
+  from anon;
+
+-- ---------------------------------------------------------------------
 -- RLS (quem pode ver e mudar o quê)
 -- ---------------------------------------------------------------------
 
@@ -628,6 +651,8 @@ revoke all on function public.responder_convite(uuid, boolean) from public, anon
 revoke all on function public.recalcular_resultado(uuid) from public, anon, authenticated;
 revoke all on function public.mesa_atual(uuid) from public, anon;
 grant execute on function public.mesa_atual(uuid) to authenticated;
+grant execute on function public.e_mestre(uuid) to authenticated;
+grant execute on function public.e_membro(uuid) to authenticated;
 grant execute on function public.lancar_nota(uuid, text, numeric) to authenticated;
 grant execute on function public.criar_baterias(uuid, jsonb) to authenticated;
 grant execute on function public.convidar_professor(uuid, text) to authenticated;
