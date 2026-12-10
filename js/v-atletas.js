@@ -1,6 +1,7 @@
 // Aba "Atletas": cadastro e lista.
 
-import { sb, $, $$, esc, norm, toast, erroTexto, confirmar, comBotao, faixaHTML, lerNota, fmtNota, ICONE, FAIXAS_BASE, estagiosDe, separarFaixa, fmtData } from "./lib.js";
+import { sb, $, $$, esc, norm, toast, erroTexto, confirmar, comBotao, faixaHTML, lerNota, fmtNota, ICONE, FAIXAS_BASE, estagiosDe, separarFaixa, fmtData, modal, cmpAtleta } from "./lib.js";
+import { FAIXAS } from "./config.js";
 import { baixarPDF } from "./pdf.js";
 import { bateriaDe, mesaDe, mesasDaBateria } from "./exame.js";
 
@@ -55,6 +56,7 @@ export function render(X, el) {
           <button type="button" data-meus="0" aria-selected="${!ui.meus}">Todos</button>
           <button type="button" data-meus="1" aria-selected="${ui.meus}">Meus</button>
         </div>
+        <button type="button" class="btn alt peq" id="atlImportar">${ICONE.mais} Importar lista</button>
         <button type="button" class="btn alt peq" id="atlPdf">${ICONE.baixar} Baixar PDF</button>
       </div>
       <input type="search" id="atlBusca" class="nao-imprime" placeholder="Buscar por nome, professor ou faixa" value="${esc(ui.busca)}" aria-label="Buscar atleta">
@@ -81,6 +83,7 @@ export function render(X, el) {
   f.graduacao.addEventListener("restaurado", verEstagio);
 
   $("#atlPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfAtletas(X));
+  $("#atlImportar", el).onclick = () => importar(X);
 
   f.addEventListener("submit", e => {
     e.preventDefault();
@@ -164,7 +167,7 @@ function pintarLista(X, el) {
 
   box.innerHTML = `<ul class="lista">${lista.map(a => {
     const b = bateriaDe(a.bateria_id), m = mesaDe(a.mesa_id);
-    const g = m ? mesasDaBateria(m.bateria_id).findIndex(x => x.id === m.id) + 1 : 0;
+    const g = m ? m.numero : 0;
     const onde = b ? `${esc(b.nome)}${g ? ` · Grupo ${g}` : ""}` : "Sem bateria";
 
     return `<li class="item">
@@ -286,7 +289,7 @@ function pdfAtletas(X) {
 
   const onde = a => {
     const b = bateriaDe(a.bateria_id), m = mesaDe(a.mesa_id);
-    const g = m ? mesasDaBateria(m.bateria_id).findIndex(x => x.id === m.id) + 1 : 0;
+    const g = m ? m.numero : 0;
 
     return b ? `${b.nome}${g ? ` - Grupo ${g}` : ""}` : "Sem bateria";
   };
@@ -302,4 +305,145 @@ function pdfAtletas(X) {
       estilos: { 0: { cellWidth: 9 }, 3: { halign: "center" }, 4: { halign: "center" } }
     }]
   });
+}
+
+// ================================================================ importar lista
+
+// "verde 2", "Verde II", "faixa roxa lisa" -> nome exato da lista de faixas (ou "")
+function acharFaixa(txt) {
+  let t = norm(txt).replace(/^faixa\s+/, "").replace(/\s+lisa$/, "").replace(/[º°ª]/g, "");
+
+  t = t.replace(/\s+(3|iii)$/, " III").replace(/\s+(2|ii)$/, " II").replace(/\s+(1|i)$/, " I");
+
+  const f = FAIXAS.find(x => norm(x.nome) === norm(t));
+
+  return f ? f.nome : "";
+}
+
+// Uma linha: "João Davi Ferreira Macedo - 6 anos - Laranja" (aceita também colunas do Excel, ";" ou "|")
+function analisarLinha(linha) {
+  const limpa = linha.replace(/^\s*\d+\s*[.)]\s+/, "").trim();
+  let partes = limpa.split(/\t|;|\s+[-–—|]\s+|\s*\|\s*/).map(t => t.trim()).filter(Boolean);
+
+  if (partes.length >= 3 && /^\d+$/.test(partes[0])) {
+    partes = partes.slice(1);
+  }
+
+  const r = { nome: "", idade: null, graduacao: "", teorica: null, professor: "", erros: [] };
+  const sobras = [];
+
+  partes.forEach(p => {
+    const idade = /^(\d{1,3})\s*(anos?)?$/i.exec(p);
+    const anos = /^(\d{1,3})\s*anos?$/i.test(p);
+    const nota = /^\d{1,2}([.,]\d{1,2})?$/.test(p);
+    const faixa = acharFaixa(p);
+
+    if (faixa && !r.graduacao) {
+      r.graduacao = faixa;
+    } else if (idade && (anos || r.idade == null) && !(r.idade != null && nota)) {
+      if (r.idade == null) {
+        r.idade = Number(idade[1]);
+      } else {
+        sobras.push(p);
+      }
+    } else if (nota && r.teorica == null && !Number.isNaN(lerNota(p)) && lerNota(p) != null) {
+      r.teorica = lerNota(p);
+    } else {
+      sobras.push(p);
+    }
+  });
+
+  r.nome = (sobras.shift() || "").replace(/\s+/g, " ");
+  r.professor = sobras.join(" ").trim();
+
+  if (!r.nome) {
+    r.erros.push("sem nome");
+  }
+
+  if (r.idade == null || r.idade > 120) {
+    r.erros.push("sem idade");
+  }
+
+  if (!r.graduacao) {
+    r.erros.push("graduação não reconhecida");
+  }
+
+  return r;
+}
+
+function importar(X) {
+  let linhas = [];
+
+  const d = modal({
+    titulo: "Importar lista de atletas",
+    largo: true,
+    corpo: `<div class="pilha">
+      <p class="mut peq">Cole a lista, um atleta por linha, no formato <b>Nome - idade - graduação</b> (ex.: <i>João Davi Ferreira Macedo - 6 anos - Laranja</i>). Também funciona colando colunas do Excel. Se tiver, a nota da prova teórica pode vir depois da graduação.</p>
+      <textarea class="import-area" id="impTexto" placeholder="João Davi Ferreira Macedo - 6 anos - Laranja&#10;Ayala Passos Lima - 11 anos - Branca"></textarea>
+      <label class="campo">Professor desses atletas<input id="impProf" maxlength="120" value="${esc(X.ui.atl?.ult?.professor || X.perfil.nome || "")}"></label>
+      <div><button type="button" class="btn alt" id="impAnalisar">Conferir lista</button></div>
+      <div id="impPrevia"></div>
+    </div>`,
+    acoes: [
+      { texto: "Cancelar", classe: "alt" },
+      {
+        texto: "Importar",
+        onClick: async dd => {
+          const validos = linhas.filter(l => !l.erros.length && !l.repetido);
+
+          if (!validos.length) {
+            toast("Toque em “Conferir lista” e corrija as linhas em vermelho.", "erro");
+            return false;
+          }
+
+          const prof = $("#impProf", dd).value.trim() || X.perfil.nome;
+          const { error } = await sb.from("atletas").insert(validos.map(l => ({
+            exame_id: X.id,
+            created_by: X.me,
+            nome: l.nome,
+            idade: l.idade,
+            graduacao: l.graduacao,
+            nota_teorica: l.teorica,
+            professor_nome: l.professor || prof
+          })));
+
+          if (error) {
+            throw error;
+          }
+
+          toast(`${validos.length} atleta(s) importado(s).`);
+          await X.recarregar();
+          X.avisar();
+          X.render();
+        }
+      }
+    ]
+  });
+
+  const analisar = () => {
+    const existentes = new Set(X.atletas.map(a => norm(a.nome)));
+    const vistos = new Set();
+
+    linhas = $("#impTexto", d).value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+      const r = analisarLinha(l);
+
+      r.repetido = existentes.has(norm(r.nome)) || vistos.has(norm(r.nome));
+      vistos.add(norm(r.nome));
+      return r;
+    });
+
+    const ok = linhas.filter(l => !l.erros.length && !l.repetido).length;
+    const ord = [...linhas].sort((a, b) => cmpAtleta({ ...a }, { ...b }));
+
+    $("#impPrevia", d).innerHTML = linhas.length ? `<p><b>${ok}</b> de ${linhas.length} linha(s) prontas para importar.</p>
+      <div class="rolagem"><table class="tab import-tab"><thead><tr><th>Nome</th><th>Idade</th><th>Graduação</th><th>Teórica</th><th></th></tr></thead>
+      <tbody>${ord.map(l => `<tr class="${l.erros.length ? "erro" : ""}"><td>${esc(l.nome || "—")}</td><td>${l.idade ?? "—"}</td><td>${l.graduacao ? faixaHTML(l.graduacao) : "—"}</td>
+        <td>${l.teorica != null ? fmtNota(l.teorica) : "—"}</td>
+        <td class="motivo">${l.erros.length ? esc(l.erros.join(", ")) : l.repetido ? '<span class="mut">já cadastrado, será ignorado</span>' : '<span class="chip verde">ok</span>'}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="mut">Cole a lista acima.</p>`;
+  };
+
+  $("#impAnalisar", d).onclick = analisar;
+  $("#impTexto", d).addEventListener("paste", () => setTimeout(analisar, 50));
+  setTimeout(() => $("#impTexto", d).focus(), 50);
 }

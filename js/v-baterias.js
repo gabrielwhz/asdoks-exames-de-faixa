@@ -7,7 +7,7 @@
 
 import { sb, $, $$, esc, cmpNome, cmpAtleta, norm, toast, modal, confirmar, comBotao, faixaHTML, faixaIdx,
   COMP, FASES, lerNota, fmtNota, ICONE, pedirSenha } from "./lib.js";
-import { bateriaDe, mesaDe, mesasDaBateria, atletasDoGrupo, atletasDaBateria, nomeMembro, statusHTML,
+import { bateriaDe, mesaDe, mesasDaBateria, mesasAtivas, cronHTML, atletasDoGrupo, atletasDaBateria, nomeMembro, statusHTML,
   mesaNaFase, grupoNaMesa, atletasNaMesaAgora, confirmado, pendentes } from "./exame.js";
 
 export function render(X, el) {
@@ -104,13 +104,13 @@ function renderLista(X, el) {
 
 function cartaoBateria(X, b) {
   const atl = atletasDaBateria(b.id);
-  const mesas = mesasDaBateria(b.id);
+  const mesas = mesasAtivas(b.id);
   const grads = [...new Set(atl.map(a => a.graduacao || ""))].sort((a, c) => faixaIdx(a) - faixaIdx(c));
   const pr = progresso(X, atl, b);
   const fase = b.status === "preparando" ? `Notas: ${b.notas.map(c => COMP[c]).join(", ")}` : b.status === "finalizada" ? "Concluída" : `Rodada ${rodada(b)} de ${b.notas.length} · ${COMP[b.fase]}`;
 
   return `<a class="cartao bat-card ${b.status}" href="#/exame/${X.id}/baterias/${b.id}">
-    <div class="linha"><b class="cresce bat-nome">${esc(b.nome)}</b>${statusHTML(b.status)}</div>
+    <div class="linha"><b class="cresce bat-nome">${esc(b.nome)}</b>${cronHTML(b)}${statusHTML(b.status)}</div>
     <div class="meta"><span>${atl.length} atleta(s)</span><span>${mesas.length} mesa(s)</span>${pr.faltas ? `<span>${pr.faltas} falta(s)</span>` : ""}${fase ? `<b>${fase}</b>` : ""}</div>
     <div class="meta">${grads.map(g => faixaHTML(g)).join("")}</div>
     <div class="meta"><span>Examinadores: ${esc(mesas.map(m => nomeMembro(m.examinador_id)).join(", ") || "—")}</span></div>
@@ -335,6 +335,7 @@ function ligarGerador(X, el, sem) {
 
 function renderBateria(X, el, b) {
   const mesas = mesasDaBateria(b.id);
+  const ativas = mesasAtivas(b.id);
   const atl = atletasDaBateria(b.id).sort(cmpAtleta);
   const semGrupo = atl.filter(a => !a.mesa_id);
   const pr = progresso(X, atl, b);
@@ -349,7 +350,8 @@ function renderBateria(X, el, b) {
 
   el.innerHTML = `<a class="link voltar-link" href="#/exame/${X.id}/baterias">${ICONE.voltar} Todas as baterias</a>
     <div class="cabeca"><div><h1>${esc(b.nome)} <button type="button" class="ic-btn" id="bRen" aria-label="Renomear bateria">${ICONE.editar}</button></h1>
-      <div class="meta">${statusHTML(b.status)}<span>${atl.length} atleta(s)</span><span>${mesas.length} mesa(s)</span>${pr.faltas ? `<span>${pr.faltas} falta(s)</span>` : ""}</div></div></div>
+      <div class="meta">${statusHTML(b.status)}<span>${atl.length} atleta(s)</span><span>${ativas.length} mesa(s) ativa(s)</span>${pr.faltas ? `<span>${pr.faltas} falta(s)</span>` : ""}</div></div>
+      ${cronHTML(b) ? `<div class="cron-grande">${cronHTML(b)}</div>` : ""}</div>
 
     <section class="cartao pilha controle">
       <div class="linha quebra">${botoesStatus(b)}</div>
@@ -374,10 +376,11 @@ function renderBateria(X, el, b) {
       ${!prep ? progressoHTML(pr, b, fin ? null : b.fase) : ""}
     </section>
 
-    ${mesas.length ? `<section class="cartao"><h2>Rodízio</h2>
+    ${ativas.length ? `<section class="cartao"><h2>Rodízio</h2>
+      <p class="mut peq">Os grupos andam sempre para a próxima mesa: ${ativas.map(m => m.numero).join(" → ")} → ${ativas[0].numero}.</p>
       <div class="rolagem"><table class="tab rodizio">
         <thead><tr><th>Grupo</th>${b.notas.map(c => `<th class="${ativa && c === b.fase ? "atual" : ""}">${COMP[c]}</th>`).join("")}</tr></thead>
-        <tbody>${mesas.map((g, k) => `<tr><td><b>Grupo ${k + 1}</b><div class="mut peq">${atletasDoGrupo(g.id).length} atleta(s)</div></td>
+        <tbody>${ativas.map(g => `<tr><td><b>Grupo ${g.numero}</b><div class="mut peq">${atletasDoGrupo(g.id).length} atleta(s)</div></td>
           ${b.notas.map(c => {
             const m = mesaNaFase(g.id, c);
 
@@ -408,6 +411,42 @@ function renderBateria(X, el, b) {
 
       comBotao(c, () => setar(X, "baterias", b.id, { notas, fase: notas[0] }));
     };
+  });
+
+  $$("[data-desativar]", el).forEach(bt => {
+    bt.onclick = async () => {
+      const m = mesaDe(bt.dataset.desativar);
+      const n = atletasDoGrupo(m.id).length;
+      const meio = b.status !== "preparando" ? "<br><br>Com a bateria em andamento, os grupos podem trocar de mesa e algum atleta pode repetir avaliador." : "";
+
+      if (!await confirmar(`Desativar a <b>Mesa ${m.numero}</b> (${esc(nomeMembro(m.examinador_id))})? Ela sai do rodízio${n ? ` e os ${n} atleta(s) do Grupo ${m.numero} são divididos entre as outras mesas` : ""}.${meio}`, { titulo: "Desativar mesa", ok: "Desativar", perigo: true })) {
+        return;
+      }
+
+      await comBotao(bt, async () => {
+        const { error } = await sb.rpc("desativar_mesa", { p_mesa: m.id });
+
+        if (error) {
+          throw error;
+        }
+
+        toast(`Mesa ${m.numero} desativada.`);
+        await atualizar(X);
+      });
+    };
+  });
+
+  $$("[data-reativar]", el).forEach(bt => {
+    bt.onclick = () => comBotao(bt, async () => {
+      const { error } = await sb.rpc("reativar_mesa", { p_mesa: bt.dataset.reativar });
+
+      if (error) {
+        throw error;
+      }
+
+      toast("Mesa reativada. Ela volta ao rodízio com o grupo vazio; mova atletas para ela se quiser.");
+      await atualizar(X);
+    });
   });
 
   $$("[data-conf-mesa]", el).forEach(bt => {
@@ -501,9 +540,18 @@ function botoesStatus(b) {
 // Mesa (avaliador fixo), o grupo que está nela na fase atual e a confirmação.
 function mesaHTML(X, b, m, mesas) {
   const fin = b.status === "finalizada";
+
+  if (m.ativa === false) {
+    return `<section class="cartao mesa desativada">
+      <div class="mesa-topo"><span class="mesa-num">Mesa ${m.numero}</span><b class="cresce">${esc(nomeMembro(m.examinador_id))}</b><span class="chip">Desativada</span></div>
+      <p class="mut peq">Fora do rodízio. Os atletas do grupo dela foram para as outras mesas.</p>
+      ${!fin ? `<button type="button" class="link" data-reativar="${m.id}">Reativar mesa</button>` : ""}
+    </section>`;
+  }
+
   const ativa = !fin && b.status !== "preparando";
   const g = grupoNaMesa(m.id, b.fase);
-  const gNum = mesas.findIndex(x => x.id === g?.id) + 1;
+  const gNum = g ? g.numero : "";
   const atl = ativa ? atletasNaMesaAgora(m.id) : atletasDoGrupo(m.id);
   const eu = m.examinador_id === X.me;
   const precisa = ativa && atl.some(a => !a.faltou);
@@ -521,8 +569,9 @@ function mesaHTML(X, b, m, mesas) {
     ${ativa ? `<div class="linha quebra mesa-status"><span class="mut peq cresce">Agora: <b>Grupo ${gNum}</b> fazendo <b>${COMP[b.fase]}</b></span>
         ${precisa ? (conf ? `<span class="chip verde">${ICONE.check} Confirmado</span>` : `<span class="chip ouro">Aguardando confirmação</span>`) : ""}</div>
         ${precisa && !conf ? `<button type="button" class="link" data-conf-mesa="${m.id}">Confirmar pela mesa</button>` : ""}`
-      : `<p class="mut peq">Grupo ${mesas.findIndex(x => x.id === m.id) + 1}${fin ? " (começou aqui)" : ""}</p>`}
+      : `<p class="mut peq">Grupo ${m.numero}${fin ? " (começou aqui)" : ""}</p>`}
     ${atl.length ? `<ul class="lista">${atl.map(a => linhaAtleta(X, a, b)).join("")}</ul>` : `<p class="mut vazio-mini">Nenhum atleta neste grupo.</p>`}
+    ${!fin && mesas.filter(x => x.ativa !== false).length > 1 ? `<button type="button" class="link perigo" data-desativar="${m.id}">Desativar mesa</button>` : ""}
   </section>`;
 }
 
@@ -669,12 +718,12 @@ function editarAtleta(X, id) {
         <select id="eGrupo">
           <option value="">Sem bateria</option>
           ${destinos.map(d => {
-            const ms = mesasDaBateria(d.id);
+            const ms = mesasAtivas(d.id);
 
             return `<optgroup label="${esc(d.nome)}">${ms.map((g, k) => {
               const agora = d.status === "preparando" ? g : mesaNaFase(g.id, d.fase);
 
-              return `<option value="${g.id}" ${g.id === a.mesa_id ? "selected" : ""}>Grupo ${k + 1} — ${d.status === "preparando" ? "começa na" : `agora na`} Mesa ${agora.numero} (${esc(nomeMembro(agora.examinador_id))})</option>`;
+              return `<option value="${g.id}" ${g.id === a.mesa_id ? "selected" : ""}>Grupo ${g.numero} — ${d.status === "preparando" ? "começa na" : `agora na`} Mesa ${agora.numero} (${esc(nomeMembro(agora.examinador_id))})</option>`;
             }).join("")}</optgroup>`;
           }).join("")}
         </select></label>
@@ -742,7 +791,7 @@ function editarAtleta(X, id) {
 
           if (upd.mesa_id !== undefined) {
             const g = mesaDe(grupo);
-            const num = g ? mesasDaBateria(g.bateria_id).findIndex(x => x.id === g.id) + 1 : 0;
+            const num = g ? g.numero : 0;
 
             toast(grupo ? `${a.nome} foi para o Grupo ${num}.` : `${a.nome} saiu da bateria.`);
           } else if (Object.keys(upd).length || Object.keys(novas).length) {

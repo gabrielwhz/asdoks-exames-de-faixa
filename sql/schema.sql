@@ -103,6 +103,8 @@ create table if not exists public.mesas (
   exame_id       uuid not null references public.exames(id) on delete cascade,
   numero         int not null default 1,
   examinador_id  uuid references auth.users(id) on delete set null,
+  -- mesa desativada sai do rodízio (os atletas do grupo dela vão para as outras mesas)
+  ativa          boolean not null default true,
   created_at     timestamptz not null default now()
 );
 create index if not exists mesas_bateria_idx on public.mesas (bateria_id, numero);
@@ -143,6 +145,7 @@ create index if not exists notas_exame_idx on public.notas (exame_id);
 
 -- Atualização de quem já rodou uma versão anterior deste arquivo
 alter table public.baterias add column if not exists fase text not null default 'kihon';
+alter table public.mesas add column if not exists ativa boolean not null default true;
 alter table public.baterias add column if not exists notas text[] not null default array['kihon','kata','kumite'];
 alter table public.baterias drop column if exists liberadas;
 alter table public.notas add column if not exists kihon_por uuid references auth.users(id) on delete set null;
@@ -245,7 +248,7 @@ begin
   elsif v_falta or v_qtd = 0 then
     v_sit := 'incompleto'; v_media := null;
   else
-    v_media := round(v_soma / v_qtd, 2);
+    v_media := ceil(v_soma * 100 / v_qtd) / 100;  -- centésimos sempre para cima
     v_sit := case when v_media >= e.media_minima then 'aprovado' else 'reprovado' end;
   end if;
 
@@ -361,7 +364,7 @@ begin
   for r in select m.id, m.numero, coalesce(nullif(mb.nome, ''), 'sem avaliador') as quem
            from public.mesas m
            left join public.exame_membros mb on mb.exame_id = m.exame_id and mb.user_id = m.examinador_id
-           where m.bateria_id = p_bateria order by m.numero, m.created_at loop
+           where m.bateria_id = p_bateria and m.ativa order by m.numero, m.created_at loop
     if exists (select 1 from public.atletas a
                where a.bateria_id = p_bateria and not a.faltou and public.mesa_atual(a.id) = r.id)
        and not exists (select 1 from public.confirmacoes c where c.mesa_id = r.id and c.fase = p_fase) then
@@ -557,7 +560,7 @@ begin
   select * into a from public.atletas where id = p_atleta;
   if not found or a.mesa_id is null then return null; end if;
   select * into b from public.baterias where id = a.bateria_id;
-  select array_agg(id order by numero, created_at) into v_mesas from public.mesas where bateria_id = a.bateria_id;
+  select array_agg(id order by numero, created_at) into v_mesas from public.mesas where bateria_id = a.bateria_id and ativa;
   v_n := coalesce(array_length(v_mesas, 1), 0);
   v_pos := array_position(v_mesas, a.mesa_id);
   if v_n = 0 or v_pos is null then return null; end if;
@@ -682,6 +685,57 @@ begin
   return v_qtd;
 end $$;
 
+-- Desativa uma mesa: ela sai do rodízio e os atletas do grupo dela são divididos
+-- entre os grupos das outras mesas ativas (sempre no grupo com menos atletas).
+create or replace function public.desativar_mesa(p_mesa uuid)
+returns int language plpgsql security definer set search_path = public as $$
+declare m public.mesas; b public.baterias; r record; v_dest uuid; v_qtd int := 0;
+begin
+  select * into m from public.mesas where id = p_mesa;
+  if not found or not public.e_mestre(m.exame_id) then
+    raise exception 'Só o professor mestre pode desativar mesas.';
+  end if;
+  select * into b from public.baterias where id = m.bateria_id;
+  if b.status = 'finalizada' then
+    raise exception 'A bateria já foi finalizada.';
+  end if;
+  if not m.ativa then
+    return 0;
+  end if;
+  if (select count(*) from public.mesas where bateria_id = m.bateria_id and ativa and id <> m.id) = 0 then
+    raise exception 'A bateria precisa de pelo menos uma mesa ativa.';
+  end if;
+
+  update public.mesas set ativa = false where id = m.id;
+
+  for r in select id from public.atletas where mesa_id = m.id order by graduacao, idade, nome loop
+    select x.id into v_dest
+    from public.mesas x
+    where x.bateria_id = m.bateria_id and x.ativa
+    order by (select count(*) from public.atletas a where a.mesa_id = x.id), x.numero
+    limit 1;
+
+    update public.atletas set mesa_id = v_dest,
+      ordem = coalesce((select max(ordem) from public.atletas where mesa_id = v_dest), 0) + 1
+    where id = r.id;
+    v_qtd := v_qtd + 1;
+  end loop;
+
+  delete from public.confirmacoes where mesa_id = m.id;
+  return v_qtd;
+end $$;
+
+create or replace function public.reativar_mesa(p_mesa uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare m public.mesas;
+begin
+  select * into m from public.mesas where id = p_mesa;
+  if not found or not public.e_mestre(m.exame_id) then
+    raise exception 'Só o professor mestre pode reativar mesas.';
+  end if;
+  update public.mesas set ativa = true where id = m.id;
+end $$;
+
 -- Avaliador confirma que preencheu todas as notas da fase atual na mesa dele.
 create or replace function public.confirmar_mesa(p_mesa uuid, p_fase text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -694,6 +748,9 @@ begin
   v_mestre := public.e_mestre(m.exame_id);
   if not v_mestre and m.examinador_id is distinct from auth.uid() then
     raise exception 'Esta não é a sua mesa.';
+  end if;
+  if not m.ativa then
+    raise exception 'Esta mesa está desativada.';
   end if;
   select * into b from public.baterias where id = m.bateria_id;
   if b.status not in ('em_andamento','pausada') or (b.status = 'pausada' and not v_mestre) then
@@ -804,6 +861,10 @@ grant execute on function public.e_mestre(uuid) to authenticated;
 grant execute on function public.e_membro(uuid) to authenticated;
 grant execute on function public.lancar_nota(uuid, text, numeric) to authenticated;
 revoke all on function public.confirmar_mesa(uuid, text) from public, anon;
+revoke all on function public.desativar_mesa(uuid) from public, anon;
+revoke all on function public.reativar_mesa(uuid) from public, anon;
+grant execute on function public.desativar_mesa(uuid) to authenticated;
+grant execute on function public.reativar_mesa(uuid) to authenticated;
 revoke all on function public.desfazer_confirmacao(uuid, text) from public, anon;
 revoke all on function public.pendencias_fase(uuid, text) from public, anon;
 grant execute on function public.confirmar_mesa(uuid, text) to authenticated;

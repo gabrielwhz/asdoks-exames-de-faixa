@@ -1142,3 +1142,40 @@ button.fase:disabled { cursor: default; }
   25% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
 }
+
+/* ---------------------------------------------------------------- cronômetro, mesa desativada, importação */
+
+.cron {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font: 700 .9rem var(--display);
+  letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cron.parado { background: var(--soft); color: var(--mut); border: 1px solid var(--line); }
+.cron-grande .cron { font-size: 1.5rem; padding: 6px 16px; }
+.bat-card .cron { margin-right: 6px; }
+.ficha-cab .cron { margin-right: 6px; }
+
+.mesa.desativada { opacity: .6; border-style: dashed; }
+
+.import-area {
+  width: 100%;
+  min-height: 180px;
+  font: 500 15px/1.5 var(--body);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-s);
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.import-tab td, .import-tab th { padding: 6px 8px; font-size: .88rem; }
+.import-tab tr.erro td { background: #FBE6E8; }
+.import-tab .motivo { color: var(--verm); font-weight: 600; }

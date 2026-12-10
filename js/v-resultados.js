@@ -1,8 +1,9 @@
 // Aba "Resultados": médias calculadas ao finalizar cada bateria, visíveis para todos.
 
 import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, COMP, regraTexto, ICONE, fmtData, comBotao, toast } from "./lib.js";
-import { atletasDaBateria } from "./exame.js";
+import { atletasDaBateria, nomeMembro, mesaDe, cronHTML } from "./exame.js";
 import { baixarPDF } from "./pdf.js";
+import { baixarFichas } from "./fichas-pdf.js";
 
 const SIT = {
   aprovado: { t: "Aprovado", c: "verde" },
@@ -33,7 +34,11 @@ export function render(X, el) {
   const profs = [...new Set(X.atletas.map(a => a.professor_nome || ""))].filter(Boolean).sort(cmpNome);
 
   el.innerHTML = `<div class="cabeca"><div><h1>Resultados</h1><p class="mut">${esc(regraTexto(X.ex))}</p></div>
-      ${fin.length ? `<button type="button" class="btn alt" id="rPdf">${ICONE.baixar} Baixar PDF</button>` : ""}</div>
+      <div class="linha quebra">
+        ${fin.length ? `<button type="button" class="btn alt" id="rPdf">${ICONE.baixar} Baixar PDF</button>` : ""}
+        ${fin.length ? `<button type="button" class="btn" id="rFichas" ${pend.length ? "disabled" : ""}>${ICONE.ficha} Baixar fichas preenchidas</button>` : ""}
+      </div></div>
+    ${fin.length && pend.length ? `<p class="mut peq">As fichas preenchidas ficam disponíveis quando todas as baterias forem finalizadas.</p>` : ""}
     <div class="placar">
       <div class="cartao num-card verde"><b>${conta("aprovado")}</b><span>Aprovados</span></div>
       <div class="cartao num-card verm"><b>${conta("reprovado")}</b><span>Reprovados</span></div>
@@ -62,7 +67,7 @@ export function render(X, el) {
         return "";
       }
 
-      return `<section class="cartao tabela-res"><h2>${esc(b.nome)}</h2>
+      return `<section class="cartao tabela-res"><div class="linha"><h2 class="cresce">${esc(b.nome)}</h2>${cronHTML(b)}</div>
         <p class="mut peq">Média = (${comps.map(c => COMP[c]).join(" + ")}) ÷ ${comps.length}</p>
         <div class="rolagem"><table class="tab">
           <thead><tr><th>Atleta</th><th>Professor</th>${cols.map(c => `<th class="n ${comps.includes(c) ? "" : "fora"}">${COMP[c]}</th>`).join("")}<th class="n">Média</th><th>Situação</th></tr></thead>
@@ -90,6 +95,12 @@ export function render(X, el) {
   };
 
   $("#rPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfResultados(X, fin));
+
+  const bf = $("#rFichas", el);
+
+  if (bf) {
+    bf.onclick = () => comBotao(bf, () => pdfFichas(X, fin));
+  }
 
   pintar();
 }
@@ -131,5 +142,47 @@ function pdfResultados(X, fin) {
     arquivo: `Resultados - ${X.ex.nome}`,
     paisagem: true,
     secoes
+  });
+}
+
+// Fichas oficiais preenchidas de todos os atletas (respeita o filtro de professor e a busca).
+function pdfFichas(X, fin) {
+  const ui = X.ui.res;
+  const [a4, m4, d4] = (X.ex.data || "").split("-");
+  const data = X.ex.data ? `${d4}/${m4}/${a4}` : "";
+  const atletas = fin.flatMap(b => linhasFiltradas(X, b).map(a => {
+    const r = X.resultados[a.id] || {};
+    const n = X.notas[a.id] || {};
+    const g = mesaDe(a.mesa_id);
+    const por = k => (n[k + "_por"] ? nomeMembro(n[k + "_por"]) : "");
+
+    return {
+      nome: a.nome,
+      idade: a.idade,
+      graduacao: a.graduacao,
+      teorica: a.nota_teorica,
+      notas: {
+        kihon: b.notas.includes("kihon") ? n.kihon : null,
+        kata: b.notas.includes("kata") ? n.kata : null,
+        kumite: b.notas.includes("kumite") ? n.kumite : null,
+        kihon_por: por("kihon"),
+        kata_por: por("kata"),
+        kumite_por: por("kumite")
+      },
+      media: r.media,
+      situacao: r.situacao,
+      extra: [b.nome, g ? `Grupo ${g.numero}` : "", `Prof. ${a.professor_nome || "-"}`, r.situacao === "faltou" ? "FALTOU" : ""].filter(Boolean).join(" - ")
+    };
+  }));
+
+  if (!atletas.length) {
+    return toast("Nenhum atleta encontrado com esse filtro.", "erro");
+  }
+
+  return baixarFichas({
+    exame: X.ex.nome,
+    data,
+    atletas,
+    arquivo: `Fichas preenchidas - ${X.ex.nome}${ui.prof ? ` - ${ui.prof}` : ""}`
   });
 }

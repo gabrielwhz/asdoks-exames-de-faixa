@@ -112,8 +112,11 @@ export function separarFaixa(g) {
 export const FAIXAS_BASE = FAIXAS.map(f => f.nome).filter(n => !ESTAGIO.test(n));
 export const estagiosDe = base => FAIXAS.map(f => separarFaixa(f.nome)).filter(x => x.base === base && x.estagio).map(x => x.estagio);
 
-// Ordem padrão de todas as listas de atletas: graduação, depois nome.
-export const cmpAtleta = (a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao) || cmpNome(a.nome, b.nome);
+// Ordem padrão de todas as listas: graduação, depois idade (mais novo primeiro), depois nome.
+const idadeOrd = a => (a.idade == null || a.idade === "" ? 999 : Number(a.idade));
+
+export const cmpAtleta = (a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao)
+  || idadeOrd(a) - idadeOrd(b) || cmpNome(a.nome, b.nome);
 export const ordenarAtletas = lista => [...lista].sort(cmpAtleta);
 
 // ---------------------------------------------------------------- notas
@@ -198,7 +201,8 @@ export function calcularMedia(valores, componentes, minima) {
   }
 
   const soma = usadas.reduce((s, c) => s + Number(valores[c]), 0);
-  const media = Math.round((soma / usadas.length + Number.EPSILON) * 100) / 100;
+  // centésimos sempre arredondados para cima (igual ao banco)
+  const media = Math.ceil(Math.round(soma * 100 * 1e6 / usadas.length) / 1e6) / 100;
 
   return { media, aprovado: media >= Number(minima), faltam: [] };
 }

@@ -56,18 +56,18 @@ Ele abre em tela cheia, com ícone próprio.
 
 1. **Mestre** cria o exame e define a regra da média (quais notas entram e a média mínima).
 2. **Mestre** convida os professores pelo e-mail da conta deles (aba **Exame**). Eles aceitam na tela inicial.
-3. **Todos** cadastram seus alunos na aba **Atletas**: nome completo, idade, graduação (lista; Verde e Roxa pedem também o estágio: lisa, I, II ou III), nota da prova teórica e professor (vem com o nome da conta, com opção de *alterar*). As listas aparecem sempre por graduação e depois por nome. O botão **Baixar PDF** gera a lista.
+3. **Todos** cadastram seus alunos na aba **Atletas**: nome completo, idade, graduação (lista; Verde e Roxa pedem também o estágio: lisa, I, II ou III), nota da prova teórica e professor (vem com o nome da conta, com opção de *alterar*). Para cadastrar vários de uma vez, use **Importar lista** e cole a lista (do WhatsApp, Word ou Excel), uma linha por atleta: *Nome - idade - graduação*. As listas aparecem sempre por graduação, depois idade, depois nome. O botão **Baixar PDF** gera a lista.
 4. **Mestre** abre **Baterias → Gerar baterias** (só o mestre vê essa aba):
    - marca quais **graduações** entram na bateria;
    - marca quais **notas** a bateria avalia (ex.: faixa branca sem Kumitê);
    - define quantos **atletas** cabem na bateria;
    - marca os **avaliadores** (cada um fica numa mesa fixa).
    Os grupos são calculados sozinhos: atletas ÷ avaliadores. Confere a prévia, cria, e repete para as outras graduações.
-5. **Mestre** abre a bateria e toca em **Iniciar**. Rodada 1: cada grupo está na sua mesa.
+5. **Mestre** abre a bateria e toca em **Iniciar**. Rodada 1: cada grupo está na sua mesa. O **cronômetro** da bateria começa nessa hora e para quando ela for finalizada. Se faltar um avaliador, use **Desativar mesa**: ela sai do rodízio e os atletas do grupo dela vão para as outras mesas.
 6. **Avaliadores** abrem **Fichas**: aparece o grupo que está na mesa deles e só a nota da rodada atual. O campo aceita só números de 0 a 10 (com vírgula). Depois de preencher todos, tocam em **Confirmar notas**. Se errarem, tocam em **Corrigir** antes do giro.
-7. **Mestre** só consegue **Girar grupos** quando todas as mesas confirmaram. Na última rodada aparece **Finalizar bateria**, que também exige todas as confirmações. Se o celular de um avaliador falhar, o mestre pode usar **Confirmar pela mesa**.
+7. Os grupos giram sempre para a próxima mesa (1 → 2 → 3 → 4 → 1). **Mestre** só consegue **Girar grupos** quando todas as mesas confirmaram. Na última rodada aparece **Finalizar bateria**, que também exige todas as confirmações. Se o celular de um avaliador falhar, o mestre pode usar **Confirmar pela mesa**.
 8. **Mestre** também pode pausar, voltar uma rodada, trocar avaliador, trocar atleta de grupo, marcar falta e corrigir qualquer nota. **Apagar uma bateria pede a senha da conta do mestre.**
-9. Ao finalizar, as médias aparecem em **Resultados** para todos (média só com as notas daquela bateria + teórica). O botão **Baixar PDF** gera o resultado.
+9. Ao finalizar, as médias aparecem em **Resultados** para todos (média só com as notas daquela bateria + teórica, com os centésimos arredondados para cima). O botão **Baixar PDF** gera o resultado. Quando **todas** as baterias estiverem finalizadas, o botão **Baixar fichas preenchidas** gera a ficha oficial da FBKI de cada atleta, com notas, avaliadores, média e aprovado/reprovado marcados.
 
 O indicador **AO VIVO** no topo mostra que o aparelho está recebendo as mudanças na hora. Se a internet cair, ele vira *offline* e volta a sincronizar sozinho.
 

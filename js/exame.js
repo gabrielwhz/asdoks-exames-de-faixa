@@ -250,7 +250,7 @@ function setAoVivo(on) {
 // ---------------------------------------------------------------- consultas úteis (usadas pelas abas)
 
 export function minhasMesasAtivas(x = X) {
-  return x.mesas.filter(m => m.examinador_id === x.me && ["em_andamento", "pausada"].includes(bateriaDe(m.bateria_id, x)?.status));
+  return x.mesas.filter(m => m.ativa !== false && m.examinador_id === x.me && ["em_andamento", "pausada"].includes(bateriaDe(m.bateria_id, x)?.status));
 }
 
 export const bateriaDe = (id, x = X) => x.baterias.find(b => b.id === id);
@@ -259,7 +259,10 @@ export const atletaDe = (id, x = X) => x.atletas.find(a => a.id === id);
 export const mesasDaBateria = (bid, x = X) => x.mesas.filter(m => m.bateria_id === bid)
   .sort((a, b) => a.numero - b.numero || String(a.created_at).localeCompare(String(b.created_at)));
 
-// Grupo = atletas que começam juntos numa mesa (mesa_id é a mesa do Kihon).
+// Só as mesas ativas entram no rodízio (ordem crescente: 1 → 2 → 3 → … → volta para a 1).
+export const mesasAtivas = (bid, x = X) => mesasDaBateria(bid, x).filter(m => m.ativa !== false);
+
+// Grupo = atletas que começam juntos numa mesa (mesa_id é a mesa do Kihon). O número do grupo é o da mesa.
 export const atletasDoGrupo = (mid, x = X) => x.atletas.filter(a => a.mesa_id === mid).sort(cmpAtleta);
 export const atletasDaMesa = atletasDoGrupo;
 
@@ -271,8 +274,13 @@ export function mesaNaFase(mesaGrupo, fase, x = X) {
     return null;
   }
 
-  const ms = mesasDaBateria(m.bateria_id, x);
+  const ms = mesasAtivas(m.bateria_id, x);
   const i = ms.findIndex(q => q.id === m.id);
+
+  if (i < 0) {
+    return null;
+  }
+
   const rot = Math.max(0, bateriaDe(m.bateria_id, x).notas.indexOf(fase));
 
   return ms[(i + rot) % ms.length];
@@ -286,9 +294,13 @@ export function grupoNaMesa(mesaId, fase, x = X) {
     return null;
   }
 
-  const ms = mesasDaBateria(m.bateria_id, x);
+  const ms = mesasAtivas(m.bateria_id, x);
   const i = ms.findIndex(q => q.id === m.id);
   const n = ms.length;
+
+  if (i < 0) {
+    return null;
+  }
 
   const rot = Math.max(0, bateriaDe(m.bateria_id, x).notas.indexOf(fase));
 
@@ -308,7 +320,7 @@ export const confirmado = (mesaId, fase, x = X) => x.confirmacoes.some(c => c.me
 
 // Mesas que ainda precisam confirmar a fase atual (mesmo critério do banco: mesa com atleta presente).
 export function pendentes(b, x = X) {
-  return mesasDaBateria(b.id, x).filter(m => atletasNaMesaAgora(m.id, x).some(a => !a.faltou) && !confirmado(m.id, b.fase, x));
+  return mesasAtivas(b.id, x).filter(m => atletasNaMesaAgora(m.id, x).some(a => !a.faltou) && !confirmado(m.id, b.fase, x));
 }
 
 export function mesaAtual(a, x = X) {
@@ -433,6 +445,40 @@ function render(trocouAba = false) {
     window.scrollTo(0, rolagem);
   }
 }
+
+// ---------------------------------------------------------------- cronômetro das baterias
+
+export function duracao(b, agora = Date.now()) {
+  if (!b.iniciada_em) {
+    return null;
+  }
+
+  const fim = b.finalizada_em ? new Date(b.finalizada_em).getTime() : agora;
+  const s = Math.max(0, Math.floor((fim - new Date(b.iniciada_em).getTime()) / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), seg = s % 60;
+  const dd = n => String(n).padStart(2, "0");
+
+  return h ? `${h}:${dd(m)}:${dd(seg)}` : `${dd(m)}:${dd(seg)}`;
+}
+
+// <span data-cron="id da bateria"> mostra o tempo da bateria e anda sozinho a cada segundo.
+export const cronHTML = b => b.iniciada_em
+  ? `<span class="cron ${b.finalizada_em ? "parado" : ""}" data-cron="${b.id}" title="${b.finalizada_em ? "Duração da bateria" : "Tempo desde o início"}">⏱ ${duracao(b)}</span>`
+  : "";
+
+setInterval(() => {
+  if (!X) {
+    return;
+  }
+
+  document.querySelectorAll("[data-cron]").forEach(el => {
+    const b = bateriaDe(el.dataset.cron);
+
+    if (b && !b.finalizada_em) {
+      el.textContent = `⏱ ${duracao(b)}`;
+    }
+  });
+}, 1000);
 
 // Marca campos como "sujos" (digitados e ainda não salvos).
 document.addEventListener("input", e => {

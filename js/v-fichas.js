@@ -2,7 +2,7 @@
 // Quando o mestre gira os grupos, a ficha troca sozinha para o próximo grupo e a próxima nota.
 
 import { sb, $$, esc, toast, erroTexto, faixaHTML, COMP, lerNota, fmtNota, ICONE, comBotao, confirmar } from "./lib.js";
-import { minhasMesasAtivas, bateriaDe, mesasDaBateria, atletasDoGrupo, grupoNaMesa, statusHTML, confirmado } from "./exame.js";
+import { minhasMesasAtivas, bateriaDe, mesasDaBateria, atletasDoGrupo, grupoNaMesa, statusHTML, confirmado, cronHTML } from "./exame.js";
 
 export function render(X, el) {
   X.ui.fichas = X.ui.fichas || { estado: {}, voando: {} };
@@ -32,7 +32,7 @@ function blocoMesa(X, m) {
   const b = bateriaDe(m.bateria_id);
   const mesas = mesasDaBateria(b.id);
   const g = grupoNaMesa(m.id, b.fase);
-  const gNum = mesas.findIndex(x => x.id === g?.id) + 1;
+  const gNum = g ? g.numero : "";
   const atl = g ? atletasDoGrupo(g.id) : [];
   const pres = atl.filter(a => !a.faltou);
   const feitas = pres.filter(a => X.notas[a.id]?.[b.fase] != null).length;
@@ -56,7 +56,7 @@ function blocoMesa(X, m) {
   return `<section class="bloco-mesa" ${pausada ? 'data-pausada="1"' : ""}>
     <div class="cartao ficha-cab">
       <div class="linha"><div class="cresce"><small class="mut">${esc(b.nome)} · Mesa ${m.numero}</small>
-        <h2>${COMP[b.fase]} <span class="mut">— Grupo ${gNum}</span></h2></div>${statusHTML(b.status)}</div>
+        <h2>${COMP[b.fase]} <span class="mut">— Grupo ${gNum}</span></h2></div>${cronHTML(b)}${statusHTML(b.status)}</div>
       ${pausada ? `<div class="aviso ouro">${ICONE.pausa} Bateria pausada pelo professor mestre. As notas ficam bloqueadas até ele retomar.</div>` : ""}
       <div class="rodadas peq">${b.notas.map((c, n) => `<div class="rodada ${n < k ? "feita" : n === k ? "atual" : ""}"><small>Rodada ${n + 1}</small><b>${COMP[c]}</b></div>`).join(`<span class="seta">→</span>`)}</div>
       <p class="mut peq"><b>${feitas}/${pres.length}</b> notas de ${COMP[b.fase]} lançadas neste grupo.</p>
