@@ -147,7 +147,7 @@ async function carregar(alvo) {
   alvo.mestre = ex.data.owner_id === alvo.me;
   alvo.membros = mem.data.sort((a, b) => (a.papel === "mestre" ? -1 : b.papel === "mestre" ? 1 : cmpNome(a.nome, b.nome)));
   alvo.atletas = atl.data.sort(cmpAtleta);
-  alvo.baterias = bat.data;
+  alvo.baterias = ordenarPorAtletas(bat.data, b => alvo.atletas.findIndex(a => a.bateria_id === b.id), (a, b) => a.ordem - b.ordem);
   alvo.mesas = mes.data;
   alvo.notas = Object.fromEntries(nts.data.map(n => [n.atleta_id, n]));
   alvo.resultados = Object.fromEntries(res.data.map(r => [r.atleta_id, r]));
@@ -240,6 +240,13 @@ function setAoVivo(on) {
 
 export function minhasMesasAtivas(x = X) {
   return x.mesas.filter(m => m.ativa !== false && m.examinador_id === x.me && ["em_andamento", "pausada"].includes(bateriaDe(m.bateria_id, x)?.status));
+}
+
+export function ordenarPorAtletas(lista, primeiro, desempate) {
+  const pos = new Map(lista.map(i => [i, primeiro(i)]));
+  const p = i => (pos.get(i) < 0 ? Infinity : pos.get(i));
+
+  return [...lista].sort((a, b) => p(a) - p(b) || desempate(a, b));
 }
 
 export const bateriaDe = (id, x = X) => x.baterias.find(b => b.id === id);

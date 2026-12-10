@@ -1,5 +1,5 @@
 import { sb, $, $$, esc, norm, toast, erroTexto, faixaHTML, cmpAtleta, ICONE, comBotao, fmtData } from "./lib.js";
-import { mesasAtivas, atletasDaBateria, atletasDoGrupo, nomeMembro, statusHTML } from "./exame.js";
+import { mesasAtivas, atletasDaBateria, atletasDoGrupo, nomeMembro, statusHTML, ordenarPorAtletas } from "./exame.js";
 import { baixarPDF, imprimir } from "./pdf.js";
 
 const PRESENCA = { presente: "Presente", ausente: "Ausente", pendente: "" };
@@ -8,7 +8,7 @@ const presencaDe = a => a.presenca || (a.faltou ? "ausente" : "pendente");
 
 function blocos(X) {
   const lista = X.baterias.map(b => {
-    const grupos = mesasAtivas(b.id).map(m => ({
+    const grupos = ordenarPorAtletas(mesasAtivas(b.id), m => X.atletas.findIndex(a => a.mesa_id === m.id), (a, c) => a.numero - c.numero).map(m => ({
       titulo: `Grupo ${m.numero} · Avaliador: ${nomeMembro(m.examinador_id)}`,
       atletas: atletasDoGrupo(m.id)
     }));
