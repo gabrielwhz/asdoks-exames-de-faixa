@@ -6,7 +6,7 @@
 export const SUPABASE_URL = "https://bfemarfuiuqmgogmpesd.supabase.co";        // ex.: https://abcdefgh.supabase.co
 export const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJmZW1hcmZ1aXVxbWdvZ21wZXNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NjIzMDEsImV4cCI6MjExMjQzODMwMX0.9XOQjEbpQFFoA5BCJGVXZiWGlLZNWt3euGt7TcBv09M"; // chave "anon public" (pode ficar no site)
 
-export const APP_NOME = "Exame de Faixa";
+export const APP_NOME = "Exame de Faixa"
 
 // Graduações na ordem do exame (usadas no cadastro, na ordenação das listas e nas baterias).
 // Estágios (I, II, III) aparecem no cadastro como opção da faixa lisa correspondente.
