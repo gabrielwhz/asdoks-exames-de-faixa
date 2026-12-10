@@ -120,21 +120,40 @@ function cartaoBateria(X, b) {
 
 // ================================================================ gerador
 
+// Graduações que ainda têm atletas sem bateria, na ordem das faixas.
+function gradsLivres(sem) {
+  const mapa = new Map();
+
+  sem.forEach(a => {
+    const k = norm(a.graduacao);
+
+    if (!mapa.has(k)) {
+      mapa.set(k, { k, nome: a.graduacao || "Sem graduação", qtd: 0 });
+    }
+
+    mapa.get(k).qtd += 1;
+  });
+
+  return [...mapa.values()].sort((a, b) => faixaIdx(a.nome) - faixaIdx(b.nome) || cmpNome(a.nome, b.nome));
+}
+
 function geradorHTML(X, sem) {
   const ui = X.ui.bat;
+  const grads = gradsLivres(sem);
 
   return `<section class="cartao pilha gerador">
     <h2>Gerar baterias</h2>
-    <p class="mut">${sem.length ? `<b>${sem.length}</b> atleta(s) sem bateria serão divididos em grupos. Quem já está numa bateria não muda.` : "Todos os atletas já estão em baterias. Cadastre mais atletas ou crie uma bateria vazia."}</p>
-    <fieldset class="caixa"><legend>Examinadores (uma mesa fixa para cada)</legend>
+    <p class="mut">${sem.length ? `<b>${sem.length}</b> atleta(s) ainda sem bateria. Escolha as graduações desta bateria; depois repita para as outras graduações.` : "Todos os atletas já estão em baterias. Cadastre mais atletas ou crie uma bateria vazia."}</p>
+    ${grads.length ? `<fieldset class="caixa"><legend>Graduações que entram na bateria</legend>
+      <div class="chips">${grads.map(g => `<label class="chk"><input type="checkbox" data-k="ger:g:${esc(g.k)}" data-grad="${esc(g.k)}" data-qtd="${g.qtd}"> ${faixaHTML(g.nome === "Sem graduação" ? "" : g.nome)} <span class="mut">(${g.qtd})</span></label>`).join("")}</div>
+    </fieldset>` : ""}
+    <label class="campo curto">Atletas por bateria (no máximo)
+      <input type="number" min="1" max="999" inputmode="numeric" data-k="ger:total" id="gTotal" placeholder="ex.: 50"></label>
+    <p class="mut peq" id="gResumo">Marque as graduações para ver quantos atletas entram.</p>
+    <fieldset class="caixa"><legend>Avaliadores (uma mesa fixa para cada)</legend>
       <div class="chips">${X.membros.map(m => `<label class="chk"><input type="checkbox" data-k="ger:ex:${m.user_id}" data-ex="${m.user_id}" checked> ${esc(m.nome || m.email)}</label>`).join("")}</div>
-      <p class="mut peq">Os grupos giram entre as mesas: Kihon numa mesa, Katá na próxima, Kumitê na seguinte. Com 3 ou mais examinadores, cada atleta é avaliado por 3 examinadores diferentes.</p>
+      <p class="mut peq">Os atletas da bateria são divididos igualmente entre os avaliadores (ex.: 50 atletas ÷ 10 avaliadores = grupos de 5). Os grupos giram entre as mesas: Kihon, Katá e Kumitê com avaliadores diferentes.</p>
     </fieldset>
-    <div class="grade2">
-      <label class="campo">Atletas por grupo (máximo por mesa)<input type="number" min="1" max="50" inputmode="numeric" data-k="ger:por" id="gPor" value="5"></label>
-      <label class="chk grande-chk"><input type="checkbox" data-k="ger:sep" id="gSep" checked> Separar por graduação</label>
-    </div>
-    <p class="mut peq">Cada bateria recebe até <b>examinadores × atletas por grupo</b> atletas (ex.: 10 examinadores × 5 = 50 atletas), ordenados por graduação e nome. Os grupos ficam equilibrados.</p>
     <div class="linha quebra">
       <button type="button" class="btn" id="gPrevia" ${sem.length ? "" : "disabled"}>Ver prévia</button>
       <button type="button" class="btn alt" id="gVazia">Criar bateria vazia</button>
@@ -143,71 +162,60 @@ function geradorHTML(X, sem) {
   </section>`;
 }
 
-function lerGerador(el) {
+function lerGerador(el, exigirGrads = true) {
   const ex = $$("[data-ex]", el).filter(i => i.checked).map(i => i.dataset.ex);
-  const por = parseInt($("#gPor", el).value, 10);
+  const grads = $$("[data-grad]", el).filter(i => i.checked).map(i => i.dataset.grad);
+  const total = parseInt($("#gTotal", el).value, 10);
 
   if (!ex.length) {
-    throw new Error("Marque pelo menos um examinador.");
+    throw new Error("Marque pelo menos um avaliador.");
   }
 
-  if (!por || por < 1) {
-    throw new Error("Informe quantos atletas por grupo.");
+  if (exigirGrads && !grads.length) {
+    throw new Error("Marque pelo menos uma graduação para a bateria.");
   }
 
-  return { ex, por, separar: $("#gSep", el).checked };
+  if (exigirGrads && (!total || total < 1)) {
+    $("#gTotal", el).focus();
+    throw new Error("Informe quantos atletas cabem na bateria.");
+  }
+
+  return { ex, grads, total };
 }
 
 const dividir = (k, n) => Array.from({ length: n }, (_, i) => Math.floor(k / n) + (i < k % n ? 1 : 0));
 
-function montarPlano(X, atletas, { ex, por, separar }) {
-  const ord = [...atletas].sort((a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao) || cmpNome(a.nome, b.nome));
-  const grupos = [];
-
-  ord.forEach(a => {
-    const k = separar ? norm(a.graduacao) : "";
-    let g = grupos.find(x => x.k === k);
-
-    if (!g) {
-      g = { k, nome: separar ? (a.graduacao || "Sem graduação") : "", lista: [] };
-      grupos.push(g);
-    }
-
-    g.lista.push(a);
-  });
-
-  const cap = ex.length * por;
+// Junta os atletas das graduações escolhidas e divide em baterias de até "total" atletas.
+// Se passar do limite, cria mais de uma bateria, com tamanhos equilibrados.
+// Dentro de cada bateria, os atletas são divididos igualmente entre os avaliadores (um grupo por mesa).
+function montarPlano(X, sem, { ex, grads, total }) {
+  const lista = sem.filter(a => grads.includes(norm(a.graduacao)))
+    .sort((a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao) || cmpNome(a.nome, b.nome));
+  const nomeGrads = [...new Set(lista.map(a => a.graduacao || "Sem graduação"))].join(", ");
+  const nb = Math.ceil(lista.length / total);
+  const tamanhos = dividir(lista.length, nb);
   let n = X.baterias.reduce((m, b) => Math.max(m, b.ordem), 0);
-  const plano = [];
+  let i = 0;
 
-  grupos.forEach(g => {
-    const nb = Math.ceil(g.lista.length / cap);
-    const tamanhos = dividir(g.lista.length, nb);
-    let i = 0;
+  return tamanhos.map((t, j) => {
+    const parte = lista.slice(i, i + t);
+    const nm = Math.min(ex.length, parte.length);
+    const porMesa = dividir(parte.length, nm);
+    let p = 0;
 
-    tamanhos.forEach((t, j) => {
-      const parte = g.lista.slice(i, i + t);
+    i += t;
+    n += 1;
 
-      i += t;
-      n += 1;
+    return {
+      nome: `Bateria ${n} — ${nomeGrads}${nb > 1 ? ` (${j + 1}/${nb})` : ""}`,
+      mesas: porMesa.map((q, m) => {
+        const atl = parte.slice(p, p + q);
 
-      const nm = Math.min(ex.length, parte.length);
-      const porMesa = dividir(parte.length, nm);
-      let p = 0;
-
-      plano.push({
-        nome: `Bateria ${n}${g.nome ? ` — ${g.nome}` : ""}${nb > 1 ? ` (${j + 1}/${nb})` : ""}`,
-        mesas: porMesa.map((q, m) => {
-          const atl = parte.slice(p, p + q);
-
-          p += q;
-          return { examinador_id: ex[m], atletas: atl.map(a => a.id) };
-        })
-      });
-    });
+        p += q;
+        return { examinador_id: ex[m], atletas: atl.map(a => a.id) };
+      })
+    };
   });
-
-  return plano;
 }
 
 function previaHTML(X, plano) {
@@ -216,9 +224,16 @@ function previaHTML(X, plano) {
 
   return `<div class="previa">
     <h3>Prévia: ${plano.length} bateria(s)</h3>
-    ${poucas ? `<div class="aviso ouro">${poucas} bateria(s) ficaram com menos de 3 mesas: nelas o atleta repete examinador em alguma fase.</div>` : ""}
-    ${plano.map(b => `<div class="previa-bat"><b>${esc(b.nome)}</b> <span class="mut">(${b.mesas.reduce((s, m) => s + m.atletas.length, 0)} atletas, ${b.mesas.length} mesas)</span>
-      <ul>${b.mesas.map((m, i) => `<li><b>Grupo ${i + 1}</b> (começa na Mesa ${i + 1} — ${esc(nomeMembro(m.examinador_id))}): ${m.atletas.map(id => esc(nome(id))).join(", ")}</li>`).join("")}</ul></div>`).join("")}
+    ${plano.length > 1 ? `<p class="mut peq">Os atletas escolhidos passam do limite por bateria, então foram divididos em ${plano.length} baterias equilibradas.</p>` : ""}
+    ${poucas ? `<div class="aviso ouro">${poucas} bateria(s) ficaram com menos de 3 mesas: nelas o atleta repete avaliador em alguma fase.</div>` : ""}
+    ${plano.map(b => {
+      const qtd = b.mesas.reduce((s, m) => s + m.atletas.length, 0);
+      const tam = [...new Set(b.mesas.map(m => m.atletas.length))].sort((x, y) => x - y);
+
+      return `<div class="previa-bat"><b>${esc(b.nome)}</b>
+        <div class="mut peq">${qtd} atletas ÷ ${b.mesas.length} avaliadores = grupos de ${tam.join(" ou ")}</div>
+        <ul>${b.mesas.map((m, k) => `<li><b>Grupo ${k + 1}</b> (começa na Mesa ${k + 1} — ${esc(nomeMembro(m.examinador_id))}): ${m.atletas.map(id => esc(nome(id))).join(", ")}</li>`).join("")}</ul></div>`;
+    }).join("")}
     <div class="linha"><button type="button" class="btn" id="gCriar">Criar ${plano.length} bateria(s)</button>
       <button type="button" class="btn alt" id="gDesc">Descartar prévia</button></div>
   </div>`;
@@ -226,6 +241,37 @@ function previaHTML(X, plano) {
 
 function ligarGerador(X, el, sem) {
   const ui = X.ui.bat;
+
+  const resumo = () => {
+    const marc = $$("[data-grad]", el).filter(x => x.checked);
+    const qtd = marc.reduce((s, x) => s + Number(x.dataset.qtd), 0);
+    const total = parseInt($("#gTotal", el).value, 10);
+    const ex = $$("[data-ex]", el).filter(x => x.checked).length;
+    const r = $("#gResumo", el);
+
+    if (!r) {
+      return;
+    }
+
+    if (!qtd) {
+      r.textContent = "Marque as graduações para ver quantos atletas entram.";
+      return;
+    }
+
+    const nb = total > 0 ? Math.ceil(qtd / total) : 1;
+    const porB = Math.ceil(qtd / nb);
+
+    r.innerHTML = `<b>${qtd}</b> atleta(s) nas graduações marcadas` +
+      (total > 0 ? ` → <b>${nb}</b> bateria(s) de até ${porB} atletas` : "") +
+      (ex ? ` · cerca de <b>${Math.ceil(porB / ex)}</b> atleta(s) por mesa com ${ex} avaliador(es).` : ".");
+  };
+
+  $$("[data-grad], [data-ex], #gTotal", el).forEach(x => x.addEventListener("input", resumo));
+  $$("[data-grad], [data-ex], #gTotal", el).forEach(x => {
+    x.addEventListener("change", resumo);
+    x.addEventListener("restaurado", resumo);
+  });
+  resumo();
 
   $("#gPrevia", el).onclick = () => {
     try {
@@ -238,7 +284,7 @@ function ligarGerador(X, el, sem) {
   };
 
   $("#gVazia", el).onclick = e => comBotao(e.currentTarget, async () => {
-    const { ex } = lerGerador(el);
+    const { ex } = lerGerador(el, false);
     const n = X.baterias.reduce((m, b) => Math.max(m, b.ordem), 0) + 1;
     const { error } = await sb.rpc("criar_baterias", { p_exame: X.id, p_plano: [{ nome: `Bateria ${n}`, mesas: ex.map(id => ({ examinador_id: id, atletas: [] })) }] });
 

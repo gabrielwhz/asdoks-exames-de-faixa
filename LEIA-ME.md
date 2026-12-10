@@ -57,7 +57,11 @@ Ele abre em tela cheia, com ícone próprio.
 1. **Mestre** cria o exame (aba inicial → *Criar exame*) e define a regra da média (quais notas entram e a média mínima).
 2. **Mestre** convida os professores pelo e-mail da conta deles (aba **Exame**). Eles aceitam na tela inicial.
 3. **Todos** cadastram seus alunos na aba **Atletas**: nome completo, idade, graduação, nota da prova teórica e professor (vem com o nome da conta, com opção de *alterar*).
-4. **Mestre** abre **Baterias → Gerar baterias**: escolhe os examinadores (cada um fica numa **mesa fixa**), quantos atletas por grupo e se separa por graduação. Ex.: bateria com 50 atletas e 10 examinadores → 10 grupos de 5. Confere a prévia e cria.
+4. **Mestre** abre **Baterias → Gerar baterias**:
+   - marca **quais graduações** entram nesta bateria (ex.: Amarela e Laranja juntas);
+   - define **quantos atletas** cabem na bateria (se os atletas marcados passarem do limite, o sistema cria mais de uma bateria, com tamanhos equilibrados);
+   - marca os **avaliadores** (cada um fica numa mesa fixa).
+   Os grupos são calculados sozinhos: atletas da bateria ÷ avaliadores (ex.: 50 ÷ 10 = grupos de 5). Confere a prévia, cria, e repete para as outras graduações.
 5. **Mestre** abre a bateria e toca em **Iniciar**. Rodada 1: **Kihon** — cada grupo está na sua mesa e todos os grupos são avaliados ao mesmo tempo.
 6. **Examinadores** abrem a aba **Fichas**: aparece o grupo que está na mesa deles e só o campo da nota da rodada atual. Digitam e passam para o próximo atleta; a nota é salva e aparece para todos.
 7. **Mestre** toca em **Girar grupos → Katá**: todos os grupos andam uma mesa (o Grupo 1 vai para a Mesa 2, o Grupo 2 para a Mesa 3… e o último volta para a Mesa 1). As fichas de todos os celulares trocam sozinhas. Depois, **Girar grupos → Kumitê**. Assim cada atleta é avaliado por 3 examinadores diferentes (com 3 mesas ou mais).
