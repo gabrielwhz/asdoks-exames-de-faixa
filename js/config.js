@@ -3,8 +3,8 @@
 // Supabase > Project Settings > API (ou Data API)
 // =====================================================================
 
-export const SUPABASE_URL = "COLE_AQUI_A_PROJECT_URL";        // ex.: https://abcdefgh.supabase.co
-export const SUPABASE_ANON_KEY = "COLE_AQUI_A_ANON_PUBLIC_KEY"; // chave "anon public" (pode ficar no site)
+export const SUPABASE_URL = "https://bfemarfuiuqmgogmpesd.supabase.co";        // ex.: https://abcdefgh.supabase.co
+export const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJmZW1hcmZ1aXVxbWdvZ21wZXNkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4NjIzMDEsImV4cCI6MjExMjQzODMwMX0.9XOQjEbpQFFoA5BCJGVXZiWGlLZNWt3euGt7TcBv09M"; // chave "anon public" (pode ficar no site)
 
 export const APP_NOME = "Exame de Faixa";
 
