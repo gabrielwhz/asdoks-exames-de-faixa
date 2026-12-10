@@ -1,4 +1,5 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY, FAIXAS } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import { FAIXAS } from "./faixas.js";
 
 export const configurado = /^https:\/\/.+/.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 20;
 
@@ -73,10 +74,22 @@ export const ICONE = {
   sair: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')
 };
 
-export function faixaIdx(g) {
-  const i = FAIXAS.findIndex(f => norm(f.nome) === norm(g));
+const ROMANO = { i: "1", ii: "2", iii: "3" };
 
-  return i < 0 ? 999 : i;
+export function nomeFaixa(g) {
+  const t = String(g || "").trim().replace(/\s+/g, " ");
+  const m = /^(.*?)\s+(i{1,3}|[123])\s*[º°ª]?(\s*est[aá]gio)?$/i.exec(t);
+  const base = m ? m[1] : t;
+  const f = FAIXAS.find(x => norm(x.nome) === norm(m ? `${base} ${ROMANO[m[2].toLowerCase()] || m[2]}` : base));
+
+  return f ? f.nome : t;
+}
+
+export function faixaIdx(g) {
+  const n = nomeFaixa(g);
+  const i = FAIXAS.findIndex(f => f.nome === n);
+
+  return i < 0 ? -1 : i;
 }
 
 export function faixaHTML(g) {
@@ -84,25 +97,18 @@ export function faixaHTML(g) {
     return `<span class="faixa">sem graduação</span>`;
   }
 
-  const f = FAIXAS.find(x => norm(x.nome) === norm(g));
+  const f = FAIXAS.find(x => x.nome === nomeFaixa(g));
 
-  return `<span class="faixa"><i style="background:${f ? f.cor : "#AAB2C2"}"></i>${esc(g)}</span>`;
+  return `<span class="faixa"><i style="background:${f ? f.cor : "#AAB2C2"}"></i>${esc(f ? f.nome : g)}</span>`;
 }
 
-const ESTAGIO = /^(.*?)\s+(I{1,3})$/;
+export const NOMES_FAIXAS = FAIXAS.map(f => f.nome);
 
-export function separarFaixa(g) {
-  const m = ESTAGIO.exec(String(g || "").trim());
-
-  return m ? { base: m[1], estagio: m[2] } : { base: String(g || "").trim(), estagio: "" };
-}
-
-export const FAIXAS_BASE = FAIXAS.map(f => f.nome).filter(n => !ESTAGIO.test(n));
-export const estagiosDe = base => FAIXAS.map(f => separarFaixa(f.nome)).filter(x => x.base === base && x.estagio).map(x => x.estagio);
+export const semKumite = g => norm(g).startsWith("branca");
 
 const idadeOrd = a => (a.idade == null || a.idade === "" ? 999 : Number(a.idade));
 
-export const cmpAtleta = (a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao)
+export const cmpAtleta = (a, b) => faixaIdx(b.graduacao) - faixaIdx(a.graduacao) || cmpNome(a.graduacao, b.graduacao)
   || idadeOrd(a) - idadeOrd(b) || cmpNome(a.nome, b.nome);
 
 export const COMP = { kihon: "Kihon", kata: "Katá", kumite: "Kumitê", teorica: "Teórica" };
@@ -210,7 +216,7 @@ export function carregarScript(url) {
   return scripts[url];
 }
 
-const noApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+export const noApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
 export async function salvarPDF(doc, nome) {
   const P = noApp() && window.Capacitor.Plugins;

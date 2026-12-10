@@ -1074,7 +1074,25 @@ input[type="search"] { margin-bottom: 6px; }
 }
 
 .cron.parado { background: var(--soft); color: var(--mut); border: 1px solid var(--line); }
+.cron-grande { display: grid; justify-items: end; gap: 8px; }
 .cron-grande .cron { font-size: 1.5rem; padding: 6px 16px; }
+
+.crons-fase { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.cron-grande .crons-fase { justify-content: flex-end; margin: 0; }
+
+.cron-fase {
+  display: inline-grid;
+  padding: 4px 10px;
+  border-radius: var(--r-m);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  line-height: 1.15;
+}
+
+.cron-fase small { color: var(--mut); font-weight: 700; font-size: .72rem; }
+.cron-fase b { font: 700 .95rem var(--display); font-variant-numeric: tabular-nums; }
+.cron-fase.atual { border-color: var(--verde); background: #E3F4EB; }
+.cron-fase.atual small { color: var(--verde); }
 .bat-card .cron { margin-right: 6px; }
 .ficha-cab .cron { margin-right: 6px; }
 
@@ -1111,6 +1129,7 @@ input[type="search"] { margin-bottom: 6px; }
 }
 
 .tempos-resumo div {
+  align-content: start;
   display: grid;
   background: var(--soft);
   border: 1px solid var(--line);
@@ -1159,9 +1178,54 @@ input[type="search"] { margin-bottom: 6px; }
 
 .barra-valor { font: 700 1rem var(--display); font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
 
+.f-kihon { --fase: #2357C9; }
+.f-kata { --fase: #E8A80C; }
+.f-kumite { --fase: #C8232F; }
+
+.barra-trilho.empilhada { display: flex; }
+.barra-trilho.empilhada i { border-radius: 0; background: var(--fase); flex: none; }
+.barra-trilho.empilhada i + i { border-left: 2px solid var(--card); }
+.barra-trilho.empilhada i.andando { background: var(--fase) repeating-linear-gradient(45deg, rgba(255, 255, 255, .35) 0 8px, transparent 8px 16px); }
+
+.barra-fases {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: .8rem;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+  margin-top: -4px;
+}
+
+.legenda-fases { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; font-size: .85rem; font-weight: 600; }
+.legenda-fases i, .barra-fases i, .tempos-resumo.fases i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--fase);
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.tempos-resumo.fases div { border-left: 4px solid var(--fase); }
+
 @media (max-width: 520px) {
   .barra-linha { grid-template-columns: 1fr auto; }
   .barra-rotulo { grid-column: 1 / -1; }
+  .barra-fases { grid-column: 1 / -1; }
 }
+
+.vista-bat { margin-bottom: 16px; }
+
+.presenca button[aria-pressed="true"].p-sim { background: var(--verde); color: #fff; }
+.presenca button[aria-pressed="true"].p-nao { background: var(--verm); color: #fff; }
+.presenca button:disabled { cursor: default; opacity: .6; }
+.pres-linha { gap: 12px; flex-wrap: wrap; }
+.pres-linha.ausente b { color: var(--verm); }
+.rel-grupo { font-size: 1rem; margin: 14px 0 4px; color: var(--mut); }
+.rel-bat .meta { margin-top: 4px; }
+.ficha.sem-fase { opacity: .7; }
 
 .ficha-titulo { margin-top: 6px; }

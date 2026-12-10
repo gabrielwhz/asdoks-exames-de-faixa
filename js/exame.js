@@ -1,4 +1,4 @@
-import { sb, $, $$, esc, toast, erroTexto, ICONE, fmtData, cmpNome, cmpAtleta } from "./lib.js";
+import { sb, $, $$, esc, toast, erroTexto, ICONE, fmtData, cmpNome, cmpAtleta, semKumite } from "./lib.js";
 import { topoHTML, ligarTopo } from "./app.js";
 import * as vFichas from "./v-fichas.js";
 import * as vBaterias from "./v-baterias.js";
@@ -301,14 +301,16 @@ export function atletasNaMesaAgora(mesaId, x = X) {
 export const confirmado = (mesaId, fase, x = X) => x.confirmacoes.some(c => c.mesa_id === mesaId && c.fase === fase);
 
 export function pendentes(b, x = X) {
-  return mesasAtivas(b.id, x).filter(m => atletasNaMesaAgora(m.id, x).some(a => !a.faltou) && !confirmado(m.id, b.fase, x));
+  return mesasAtivas(b.id, x).filter(m => atletasNaMesaAgora(m.id, x).some(a => fazFase(a, b.fase)) && !confirmado(m.id, b.fase, x));
 }
+
+export const fazFase = (a, f) => !a.faltou && !(f === "kumite" && semKumite(a.graduacao));
 
 export const atletasDaBateria = (bid, x = X) => x.atletas.filter(a => a.bateria_id === bid);
 
 export function nomeMembro(uid, x = X) {
   if (!uid) {
-    return "Sem examinador";
+    return "Sem avaliador";
   }
 
   const m = x.membros.find(p => p.user_id === uid);
@@ -325,11 +327,9 @@ const STATUS = {
 
 export const statusHTML = s => `<span class="chip ${STATUS[s]?.c || ""}">${STATUS[s]?.t || s}</span>`;
 
-const abasDe = x => x.mestre ? ABAS : ABAS.filter(a => a.k !== "baterias");
-
 function montarShell() {
   X.root.innerHTML = `<div id="topoEx"></div>
-    <nav class="bnav" aria-label="Seções do exame">${abasDe(X).map(a => `<a href="#/exame/${X.id}/${a.k}" data-aba="${a.k}">${a.ic}<span>${a.nome}</span><i class="ponto" hidden></i></a>`).join("")}</nav>
+    <nav class="bnav" aria-label="Seções do exame">${ABAS.map(a => `<a href="#/exame/${X.id}/${a.k}" data-aba="${a.k}">${a.ic}<span>${a.nome}</span><i class="ponto" hidden></i></a>`).join("")}</nav>
     <main class="pagina com-nav" id="conteudo"></main>`;
 }
 
@@ -338,7 +338,7 @@ function render(trocouAba = false) {
     return;
   }
 
-  const aba = abasDe(X).find(a => a.k === X.aba) || abasDe(X)[0];
+  const aba = ABAS.find(a => a.k === X.aba) || ABAS[0];
 
   X.aba = aba.k;
   document.title = `${X.ex.nome} — Exame de Faixa`;
@@ -425,12 +425,30 @@ export function duracao(b, agora = Date.now()) {
   }
 
   const fim = b.finalizada_em ? new Date(b.finalizada_em).getTime() : agora;
-  const s = Math.max(0, Math.floor((fim - new Date(b.iniciada_em).getTime()) / 1000));
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), seg = s % 60;
+
+  return fmtSeg(Math.max(0, Math.floor((fim - new Date(b.iniciada_em).getTime()) / 1000)));
+}
+
+export function fmtSeg(t) {
+  const s = Math.round(t);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), seg = Math.floor(s % 60);
   const dd = n => String(n).padStart(2, "0");
 
   return h ? `${h}:${dd(m)}:${dd(seg)}` : `${dd(m)}:${dd(seg)}`;
 }
+
+export function tempoFase(b, f, agora = Date.now()) {
+  const base = Number((b.tempos || {})[f] || 0);
+  const correndo = b.fase === f && b.fase_desde && !b.finalizada_em && b.status !== "preparando";
+
+  return Math.max(0, base + (correndo ? (agora - new Date(b.fase_desde).getTime()) / 1000 : 0));
+}
+
+export const temTempos = b => b.notas.some(f => tempoFase(b, f) > 0);
+
+export const cronFasesHTML = b => b.iniciada_em && temTempos(b)
+  ? `<span class="crons-fase">${b.notas.map(f => `<span class="cron-fase ${b.fase === f && !b.finalizada_em ? "atual" : ""}"><small>${{ kihon: "Kihon", kata: "Katá", kumite: "Kumitê" }[f]}</small><b data-cron-fase="${b.id}" data-f="${f}">${fmtSeg(tempoFase(b, f))}</b></span>`).join("")}</span>`
+  : "";
 
 export const cronHTML = b => b.iniciada_em
   ? `<span class="cron ${b.finalizada_em ? "parado" : ""}" data-cron="${b.id}" title="${b.finalizada_em ? "Duração da bateria" : "Tempo desde o início"}">⏱ ${duracao(b)}</span>`
@@ -446,6 +464,14 @@ setInterval(() => {
 
     if (b && !b.finalizada_em) {
       el.textContent = `⏱ ${duracao(b)}`;
+    }
+  });
+
+  document.querySelectorAll("[data-cron-fase]").forEach(el => {
+    const b = bateriaDe(el.dataset.cronFase);
+
+    if (b && !b.finalizada_em && b.fase === el.dataset.f) {
+      el.textContent = fmtSeg(tempoFase(b, el.dataset.f));
     }
   });
 }, 1000);

@@ -24,7 +24,7 @@ export function render(X, el) {
           <label class="campo">Convidar professor (e-mail da conta dele)
             <div class="linha"><input data-k="conv:email" name="email" type="email" placeholder="professor@email.com" class="cresce" autocomplete="off">
             <button class="btn" type="submit" id="convBtn">Convidar</button></div></label>
-          <p class="mut peq">O professor precisa já ter criado a conta. O convite aparece na tela inicial dele. Professores convidados cadastram os próprios alunos e lançam as notas das mesas em que forem examinadores.</p>
+          <p class="mut peq">O professor precisa já ter criado a conta. O convite aparece na tela inicial dele. Professores convidados cadastram os próprios alunos e lançam as notas das baterias em que forem avaliadores.</p>
         </form>
         ${pend.length ? `<h3>Aguardando resposta</h3><ul class="lista">${pend.map(c => `<li class="item"><span class="avatar">✉</span>
           <div class="cresce"><b>${esc(c.convidado_nome || c.email)}</b><div class="meta"><span>${esc(c.email || "")}</span><span>enviado ${esc(quando(c.created_at))}</span></div></div>
@@ -145,7 +145,7 @@ async function removerMembro(X, uid) {
   }
 
   const mesas = X.mesas.filter(x => x.examinador_id === uid).length;
-  const aviso = mesas ? ` Ele é examinador de ${mesas} mesa(s); essas mesas ficam sem examinador.` : "";
+  const aviso = mesas ? ` Ele é avaliador em ${mesas} grupo(s), que ficam sem professor avaliador.` : "";
 
   if (!await confirmar(`Remover <b>${esc(m.nome || m.email)}</b> do exame? Os atletas que ele cadastrou continuam.${aviso}`, { titulo: "Remover professor", ok: "Remover", perigo: true })) {
     return;

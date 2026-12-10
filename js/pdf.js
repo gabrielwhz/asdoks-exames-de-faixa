@@ -1,4 +1,4 @@
-import { carregarScript, salvarPDF } from "./lib.js";
+import { carregarScript, salvarPDF, esc, noApp } from "./lib.js";
 
 const JSPDF = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
 const TABELA = "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js";
@@ -92,4 +92,44 @@ export async function baixarPDF({ titulo, subtitulo = "", resumo = "", secoes, a
   }
 
   await salvarPDF(doc, `${nomeArquivo(arquivo)}.pdf`);
+}
+
+export async function imprimir(dados) {
+  if (noApp()) {
+    return baixarPDF(dados);
+  }
+
+  const { titulo, subtitulo = "", resumo = "", secoes } = dados;
+  const tabela = s => `${s.titulo ? `<h2>${esc(s.titulo)}</h2>` : ""}<table><thead><tr>${s.colunas.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${s.linhas.map(l => `<tr>${l.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
+    @page { size: A4; margin: 14mm; }
+    body { font: 10pt/1.35 Helvetica, Arial, sans-serif; color: #222; margin: 0; }
+    h1 { font-size: 16pt; color: #15203B; margin: 0 0 2mm; }
+    h2 { font-size: 12pt; color: #15203B; margin: 6mm 0 2mm; break-after: avoid; }
+    p { margin: 0 0 1mm; color: #5A6478; }
+    table { width: 100%; border-collapse: collapse; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; }
+    th { background: #15203B; color: #fff; text-align: left; padding: 1.6mm 2mm; font-size: 9pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    td { border: .2mm solid #D5DBE6; padding: 1.6mm 2mm; font-size: 9pt; }
+    tbody tr:nth-child(even) td { background: #F5F7FB; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  </style></head><body><h1>${esc(titulo)}</h1>${subtitulo ? `<p>${esc(subtitulo)}</p>` : ""}${resumo ? `<p>${esc(resumo)}</p>` : ""}${secoes.map(tabela).join("")}</body></html>`;
+
+  document.querySelector("iframe.impressao")?.remove();
+
+  const f = document.createElement("iframe");
+
+  f.className = "impressao";
+  f.setAttribute("aria-hidden", "true");
+  f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(f);
+
+  await new Promise(ok => {
+    f.onload = ok;
+    f.srcdoc = html;
+  });
+
+  f.contentWindow.focus();
+  f.contentWindow.print();
 }

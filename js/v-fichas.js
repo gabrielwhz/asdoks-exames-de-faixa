@@ -1,5 +1,5 @@
-import { sb, $$, esc, toast, erroTexto, faixaHTML, COMP, lerNota, fmtNota, ICONE, comBotao, confirmar } from "./lib.js";
-import { minhasMesasAtivas, bateriaDe, mesasDaBateria, atletasDoGrupo, grupoNaMesa, statusHTML, confirmado, cronHTML } from "./exame.js";
+import { sb, $$, esc, toast, erroTexto, faixaHTML, COMP, lerNota, fmtNota, ICONE, comBotao, confirmar, semKumite } from "./lib.js";
+import { minhasMesasAtivas, bateriaDe, atletasDoGrupo, grupoNaMesa, statusHTML, confirmado, cronHTML, cronFasesHTML, fazFase } from "./exame.js";
 
 export function render(X, el) {
   X.ui.fichas = X.ui.fichas || { estado: {}, voando: {} };
@@ -10,12 +10,12 @@ export function render(X, el) {
 
   if (!ativas.length) {
     el.innerHTML = `<div class="cabeca"><div><h1>Fichas</h1><p class="mut">As fichas aparecem aqui quando a bateria começar.</p></div></div>
-      <div class="vazio"><h3>Nenhuma bateria em andamento na sua mesa</h3>
+      <div class="vazio"><h3>Nenhuma bateria em andamento com você</h3>
         <p>${proximas.length
-          ? `Você é examinador em: ${proximas.map(m => `<b>${esc(bateriaDe(m.bateria_id).nome)}</b> (Mesa ${m.numero})`).join(", ")}. Assim que o professor mestre iniciar, as fichas aparecem aqui sozinhas.`
+          ? `Você é avaliador em: ${proximas.map(m => `<b>${esc(bateriaDe(m.bateria_id).nome)}</b> (Avaliador ${m.numero})`).join(", ")}. Assim que o professor mestre iniciar, as fichas aparecem aqui sozinhas.`
           : X.mestre
-            ? "Você não é examinador de nenhuma mesa em andamento. Acompanhe e controle tudo na aba <b>Baterias</b>."
-            : "Quando o professor mestre colocar você numa mesa e iniciar a bateria, as fichas aparecem aqui sozinhas."}</p></div>`;
+            ? "Você não é avaliador em nenhuma bateria em andamento. Acompanhe e controle tudo na aba <b>Baterias</b>."
+            : "Quando o professor mestre colocar você como avaliador e iniciar a bateria, as fichas aparecem aqui sozinhas."}</p></div>`;
     return;
   }
 
@@ -27,11 +27,10 @@ export function render(X, el) {
 
 function blocoMesa(X, m) {
   const b = bateriaDe(m.bateria_id);
-  const mesas = mesasDaBateria(b.id);
   const g = grupoNaMesa(m.id, b.fase);
   const gNum = g ? g.numero : "";
   const atl = g ? atletasDoGrupo(g.id) : [];
-  const pres = atl.filter(a => !a.faltou);
+  const pres = atl.filter(a => fazFase(a, b.fase));
   const feitas = pres.filter(a => X.notas[a.id]?.[b.fase] != null).length;
   const pausada = b.status === "pausada";
   const conf = confirmado(m.id, b.fase);
@@ -40,7 +39,7 @@ function blocoMesa(X, m) {
   let rodape;
 
   if (!pres.length) {
-    rodape = `<p class="mut">Nenhum atleta presente neste grupo: não precisa confirmar.</p>`;
+    rodape = `<p class="mut">Nenhum atleta deste grupo faz ${COMP[b.fase]} agora: não precisa confirmar.</p>`;
   } else if (conf) {
     rodape = `<div class="confirmado">${ICONE.check} Notas de ${COMP[b.fase]} confirmadas. Aguarde o professor mestre girar os grupos.
       <button type="button" class="link" data-desfazer="${m.id}" data-fase="${b.fase}">Corrigir</button></div>`;
@@ -52,10 +51,11 @@ function blocoMesa(X, m) {
 
   return `<section class="bloco-mesa" ${pausada ? 'data-pausada="1"' : ""}>
     <div class="cartao ficha-cab">
-      <div class="linha quebra"><small class="mut cresce">${esc(b.nome)} · Mesa ${m.numero}</small>${cronHTML(b)}${statusHTML(b.status)}</div>
+      <div class="linha quebra"><small class="mut cresce">${esc(b.nome)} · Avaliador ${m.numero}</small>${cronHTML(b)}${statusHTML(b.status)}</div>
       <h2 class="ficha-titulo">${COMP[b.fase]} <span class="mut">— Grupo ${gNum}</span></h2>
       ${pausada ? `<div class="aviso ouro">${ICONE.pausa} Bateria pausada pelo professor mestre. As notas ficam bloqueadas até ele retomar.</div>` : ""}
       <div class="rodadas peq">${b.notas.map((c, n) => `<div class="rodada ${n < k ? "feita" : n === k ? "atual" : ""}"><small>Rodada ${n + 1}</small><b>${COMP[c]}</b></div>`).join(`<span class="seta">→</span>`)}</div>
+      ${cronFasesHTML(b)}
       <p class="mut peq"><b>${feitas}/${pres.length}</b> notas de ${COMP[b.fase]} lançadas neste grupo.</p>
     </div>
     <div class="fichas">${atl.map((a, i) => ficha(X, b, a, i + 1, conf)).join("") || `<p class="mut vazio-mini">Nenhum atleta neste grupo.</p>`}</div>
@@ -66,15 +66,25 @@ function blocoMesa(X, m) {
 function ficha(X, b, a, num, conf) {
   const n = X.notas[a.id] || {};
   const c = b.fase;
-  const lib = b.status === "em_andamento" && !a.faltou && !conf;
+  const semKum = c === "kumite" && semKumite(a.graduacao);
+  const lib = b.status === "em_andamento" && !a.faltou && !conf && !semKum;
   const k = `nota:${a.id}:${c}`;
   const est = X.ui.fichas.estado[k] || "";
+
+  if (semKum && !a.faltou) {
+    return `<article class="ficha sem-fase">
+    <div class="ficha-topo"><span class="num">${num}</span>
+      <div class="cresce"><b class="ficha-nome">${esc(a.nome)}</b>
+        <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
+      <span class="chip">Não faz Kumitê</span></div>
+  </article>`;
+  }
 
   return `<article class="ficha ${a.faltou ? "faltou" : ""}">
     <div class="ficha-topo"><span class="num">${num}</span>
       <div class="cresce"><b class="ficha-nome">${esc(a.nome)}</b>
         <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
-      ${a.faltou ? '<span class="chip verm">Faltou</span>' : ""}</div>
+      ${a.faltou ? '<span class="chip verm">Ausente</span>' : ""}</div>
     <label class="nota-campo unica ${lib ? "" : "bloq"} ${est}">
       <span>Nota de ${COMP[c]}${lib ? "" : ` ${ICONE.cadeado}`}</span>
       <input class="nota-in so-nota" data-k="${k}" data-campo="${c}" inputmode="decimal" enterkeyhint="next" autocomplete="off"

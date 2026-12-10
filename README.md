@@ -23,7 +23,7 @@
 
 O **Exame de Faixa** é um sistema para conduzir exames de graduação de karatê com vários professores ao mesmo tempo.
 
-O professor mestre cria o exame e convida os outros professores, e cada um cadastra os próprios alunos. No dia do exame, os atletas são divididos em baterias e grupos, os grupos giram entre as mesas de avaliação e cada avaliador lança as notas pelo celular, numa ficha virtual. Tudo aparece na hora para todos. Ao final, o sistema calcula as médias, mostra quem foi aprovado e gera a **ficha oficial da federação preenchida** de cada atleta.
+O professor mestre cria o exame e convida os outros professores, e cada um cadastra os próprios alunos. No dia do exame, os atletas são divididos em baterias e grupos, os grupos giram entre os avaliadores e cada avaliador lança as notas pelo celular, numa ficha virtual. Tudo aparece na hora para todos. Ao final, o sistema calcula as médias, mostra quem foi aprovado e gera a **ficha oficial da federação preenchida** de cada atleta.
 
 Funciona no navegador do computador, do tablet e do celular, e também como aplicativo para Android, iPhone, Windows e Mac.
 
@@ -79,7 +79,7 @@ Na aba **Exame**, digite o e-mail da conta do professor e toque em **Convidar**.
 
 ### 3. Acompanhar os atletas
 
-A aba **Atletas** mostra todos os inscritos no formato **Nome - Idade - Faixa - Nota teórica**, sempre em ordem de **graduação, idade e nome**. Use a busca para achar por nome, professor ou faixa, e **Baixar PDF** para gerar a lista.
+A aba **Atletas** mostra todos os inscritos no formato **Nome - Idade - Faixa - Nota teórica**, sempre do **mais graduado para o menos graduado**, depois por idade e nome. Use a busca para achar por nome, professor ou faixa, e **Baixar PDF** para gerar a lista.
 
 <p align="center">
   <img src="img/readme/tela-atletas.png" alt="Cadastro e lista de atletas" width="90%">
@@ -90,37 +90,51 @@ A aba **Atletas** mostra todos os inscritos no formato **Nome - Idade - Faixa - 
 Na aba **Baterias**, toque em **Gerar baterias**:
 
 1. Marque as **graduações** que entram na bateria. Dá para juntar mais de uma.
-2. Marque as **notas avaliadas**. Exemplo: faixa branca sem Kumitê.
+2. Marque as **notas avaliadas**. Numa bateria só de faixa branca, o Kumitê já sai desmarcado.
 3. Informe o **máximo de atletas** da bateria. Se os atletas marcados passarem do limite, o sistema cria mais de uma bateria, com tamanhos equilibrados.
-4. Marque os **avaliadores**. Cada um fica numa mesa fixa.
+4. Marque os **avaliadores**. Cada um fica sempre no mesmo lugar, e os grupos é que giram.
 
-Os grupos são calculados sozinhos: atletas ÷ avaliadores. Por exemplo, 50 atletas e 10 avaliadores formam 10 grupos de 5. Confira a **prévia**, crie e repita para as outras graduações.
+Os grupos são calculados sozinhos: atletas ÷ avaliadores. Por exemplo, 50 atletas e 10 avaliadores formam 10 grupos de 5. Os atletas entram do mais graduado para o menos graduado, então quem tem a mesma graduação fica junto no mesmo grupo; quando um grupo enche, o próximo atleta passa para o grupo seguinte. Confira a **prévia**, crie e repita para as outras graduações.
 
-### 5. Conduzir a bateria
+### 5. Relatório e presença
 
-Toque em **Iniciar**. Cada grupo começa na mesa de mesmo número e o **cronômetro** dispara.
+Ainda na aba **Baterias**, toque em **Relatório**. Ele mostra todos os atletas que vão participar, divididos por bateria e grupo, com o avaliador de cada grupo.
 
-- Na primeira rodada, todos os grupos fazem **Kihon** ao mesmo tempo, cada um na sua mesa.
-- Quando todas as mesas confirmarem as notas, toque em **Girar grupos**. Todos os grupos andam para a próxima mesa, em ordem crescente (1 → 2 → 3 → 4 → 1), e fazem **Katá** com outro avaliador. Depois, **Kumitê**.
-- A tabela **Rodízio** mostra em qual mesa e com qual avaliador cada grupo fica em cada rodada.
+- Marque **Presente** ou **Ausente** em cada atleta. Qualquer professor do exame pode marcar, e a marcação aparece na hora para todos.
+- O atleta **ausente** fica como falta: não precisa de nota e não segura a confirmação do avaliador.
+- Use **Imprimir** para levar a lista em papel ou **Baixar PDF** para guardar ou mandar pelo WhatsApp.
+
+<p align="center">
+  <img src="img/readme/tela-relatorio.png" alt="Relatório de atletas com presença" width="34%"><br>
+  <sub>O relatório com a presença marcada, no celular.</sub>
+</p>
+
+### 6. Conduzir a bateria
+
+Toque em **Iniciar**. Cada grupo começa com o avaliador de mesmo número e o **cronômetro** dispara, com o tempo total e o tempo de cada parte (Kihon, Katá e Kumitê).
+
+- Na primeira rodada, todos os grupos fazem **Kihon** ao mesmo tempo, cada um com o seu avaliador.
+- Quando todos os avaliadores confirmarem as notas, toque em **Girar grupos**. Todos os grupos andam para o próximo avaliador, em ordem crescente (1 → 2 → 3 → 4 → 1), e fazem **Katá**. Depois, **Kumitê**.
+- A faixa branca não faz Kumitê: na ficha ela aparece como "Não faz Kumitê" e a média dela não conta essa nota.
+- A tabela **Rodízio** mostra com qual avaliador cada grupo fica em cada rodada.
 - Na última rodada aparece **Finalizar bateria**. As médias são calculadas na hora.
 
-> 🔒 O sistema só deixa **girar ou finalizar** quando todas as mesas confirmaram as notas da rodada. Assim nenhuma nota fica para trás.
+> 🔒 O sistema só deixa **girar ou finalizar** quando todos os avaliadores confirmaram as notas da rodada. Assim nenhuma nota fica para trás.
 
 Durante a bateria, você também pode:
 
 | Ação | O que faz |
 |---|---|
 | **Pausar / Retomar** | Bloqueia e libera o lançamento de notas. |
-| **Voltar rodada** | Devolve os grupos para a mesa anterior. |
-| **Tocar num atleta** | Troca de grupo, marca falta e corrige qualquer nota. Mostra quem deu cada nota. |
-| **Avaliador da mesa** | Troca quem avalia aquela mesa. |
-| **Desativar mesa** | Tira a mesa do rodízio e divide os atletas dela entre os outros grupos. |
-| **Confirmar pela mesa** | Confirma as notas de uma mesa quando o aparelho do avaliador falhar. |
-| **Reiniciar bateria** | Zera notas, confirmações, faltas, resultados e cronômetro. Os atletas continuam nos grupos. Pede a sua senha. |
+| **Voltar rodada** | Devolve os grupos para o avaliador anterior. |
+| **Tocar num atleta** | Troca de grupo, marca ausente e corrige qualquer nota. Mostra quem deu cada nota. |
+| **Trocar o professor** | Escolhe outro professor para aquele avaliador. |
+| **Desativar avaliador** | Tira o avaliador do rodízio e divide os atletas do grupo dele entre os outros grupos. |
+| **Confirmar pelo avaliador** | Confirma as notas quando o aparelho do avaliador falhar. |
+| **Reiniciar bateria** | Zera notas, confirmações, presenças, resultados e cronômetro. Os atletas continuam nos grupos. Pede a sua senha. |
 | **Apagar bateria** | Devolve os atletas para "Sem bateria". Pede a sua senha. |
 
-### 6. Editar ou excluir o exame
+### 7. Editar ou excluir o exame
 
 Na aba **Exame**, você muda o nome, a data, o local e a regra da média. Lá também fica a opção de **excluir o exame**, que apaga tudo o que há nele e não pode ser desfeita.
 
@@ -129,7 +143,7 @@ Na aba **Exame**, você muda o nome, a data, o local e a regra da média. Lá ta
 ## 👨‍🏫 Guia do professor
 
 1. **Aceite o convite** na tela inicial.
-2. **Cadastre os alunos** na aba **Atletas**: nome completo, idade, graduação, nota da prova teórica e professor. A graduação é escolhida numa lista; Verde e Roxa pedem também o estágio (lisa, I, II ou III). O professor já vem com o seu nome, com a opção de **alterar**.
+2. **Cadastre os alunos** na aba **Atletas**: nome completo, idade, graduação, nota da prova teórica e professor. A graduação é escolhida numa lista única, com os estágios escritos por extenso: Verde, Verde 1, Verde 2, Verde 3, Roxa, Roxa 1 e assim por diante. O professor já vem com o seu nome, com a opção de **alterar**.
 3. **Cadastre vários de uma vez** com **Importar lista**: cole uma linha por aluno, do jeito que costuma vir no WhatsApp, no Word ou no Excel.
 
 ```
@@ -137,17 +151,18 @@ João Davi Ferreira Macedo - 6 anos - Laranja - 8,5
 Ayala Passos Lima - 11 anos - Branca - 9
 ```
 
-   Antes de importar, o sistema mostra o que entendeu e marca em vermelho o que precisa de correção.
+   A faixa pode vir como "Verde 2", "Verde II" ou "Verde 2º estágio". Antes de importar, o sistema mostra o que entendeu e marca em vermelho o que precisa de correção.
 
-4. **Edite quando precisar:** use ✏️ para corrigir um cadastro e 🗑️ para remover. Cada professor edita os próprios alunos; todos veem a lista completa do exame.
+4. **Marque a presença** no dia do exame: na aba **Baterias** aparece a lista dos atletas divididos por bateria, com os botões **Presente** e **Ausente**.
+5. **Edite quando precisar:** use ✏️ para corrigir um cadastro e 🗑️ para remover. Cada professor edita os próprios alunos; todos veem a lista completa do exame.
 
 <a id="avaliador"></a>
 
 ## 📝 Guia do avaliador
 
-Quem o mestre colocar como avaliador de uma mesa usa a aba **Fichas** durante a bateria.
+Quem o mestre colocar como avaliador usa a aba **Fichas** durante a bateria.
 
-1. Assim que a bateria começa, aparece o **grupo que está na sua mesa** e o campo da nota da rodada atual (Kihon, Katá ou Kumitê). As outras notas ficam travadas.
+1. Assim que a bateria começa, aparece o **grupo que está com você** e o campo da nota da rodada atual (Kihon, Katá ou Kumitê). As outras notas ficam travadas.
 2. Digite a nota e passe para o próximo atleta. O campo aceita só números de 0 a 10, com vírgula. A nota é salva e aparece para todos na hora.
 3. Com todas preenchidas, toque em **Confirmar notas**. Os campos travam.
 4. Errou? Toque em **Corrigir** antes de o mestre girar os grupos.
@@ -164,9 +179,9 @@ Quem o mestre colocar como avaliador de uma mesa usa a aba **Fichas** durante a 
 
 A aba **Resultados** fica disponível para todos os professores do exame.
 
-- **Placar geral:** aprovados, reprovados, faltas e notas faltando.
+- **Placar geral:** aprovados, reprovados, ausentes e notas faltando.
 - **Tabela por bateria:** notas de cada atleta, média e situação, com filtro por professor e busca por nome.
-- **Tempo das baterias:** gráfico com o tempo de cada bateria, o total e a média.
+- **Tempo das baterias:** gráfico com o tempo de cada bateria dividido em Kihon, Katá e Kumitê, o total e a média de cada parte.
 - **Baixar PDF:** o resultado completo do exame.
 - **Baixar fichas preenchidas:** quando todas as baterias forem finalizadas, gera a **ficha oficial da FBKI** de cada atleta, no modelo da graduação dele, com as notas, os avaliadores, a média, a faixa do "exame para" e o aprovado ou reprovado marcados. Com um professor escolhido no filtro, saem só as fichas dos alunos dele.
 
@@ -198,7 +213,7 @@ Os aplicativos funcionam exatamente como o site, com a mesma conta e tudo ao viv
 
 **Mac:** abra o arquivo e arraste o Exame de Faixa para **Aplicativos**. Na primeira vez, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
 
-**iPhone e iPad:** abra o **[Exame de Faixa](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** no **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O ícone aparece na tela inicial e o sistema abre em tela cheia, como um aplicativo.
+**iPhone e iPad:** abra **[o Exame de Faixa](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** no **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O ícone aparece na tela inicial e o sistema abre em tela cheia, como um aplicativo.
 
 > No celular, o botão **Baixar PDF** abre a janela de compartilhar: dá para salvar em Arquivos ou mandar pelo WhatsApp.
 
@@ -208,10 +223,11 @@ Os aplicativos funcionam exatamente como o site, com a mesma conta e tudo ao viv
 
 - **Feche os cadastros** antes de montar as baterias, combinando um prazo com os professores.
 - **Monte as baterias na véspera** e confira a prévia de cada uma.
-- **Combine as mesas** com os avaliadores antes de começar: cada um fica sempre na mesma mesa.
+- **Marque a presença** pelo relatório da aba **Baterias** enquanto os atletas chegam.
+- **Combine os lugares** com os avaliadores antes de começar: cada um fica sempre no mesmo lugar.
 - **Peça para cada avaliador entrar no sistema** pelo celular antes do início e abrir a aba **Fichas**.
 - **Confira a internet do local.** O indicador **AO VIVO**, no topo, mostra que o aparelho está recebendo as notas.
-- **Deixe os celulares carregados.** Se um aparelho falhar, o mestre pode confirmar pela mesa.
+- **Deixe os celulares carregados.** Se um aparelho falhar, o mestre pode confirmar pelo avaliador.
 - **Baixe as fichas preenchidas** logo depois de finalizar a última bateria.
 
 <a id="faq"></a>
@@ -233,25 +249,25 @@ Todos os professores do exame veem a lista completa de atletas, as notas e os re
 <details>
 <summary><b>O avaliador pode lançar a nota de outra rodada?</b></summary>
 
-Não. Cada avaliador só consegue lançar a nota da rodada atual, e só dos atletas que estão na mesa dele naquele momento. O mestre pode corrigir qualquer nota a qualquer hora.
+Não. Cada avaliador só consegue lançar a nota da rodada atual, e só dos atletas do grupo que está com ele naquele momento. O mestre pode corrigir qualquer nota a qualquer hora.
 </details>
 
 <details>
 <summary><b>Por que o botão "Girar grupos" está bloqueado?</b></summary>
 
-Falta a confirmação de alguma mesa. O aviso acima do botão mostra quais mesas ainda não confirmaram.
+Falta a confirmação de algum avaliador. O aviso acima do botão mostra quem ainda não confirmou.
 </details>
 
 <details>
 <summary><b>Um avaliador faltou. E agora?</b></summary>
 
-Antes de iniciar, troque o avaliador da mesa ou use **Desativar mesa**. Os atletas do grupo dela são divididos entre as outras mesas, e o rodízio continua em ordem crescente com as mesas que sobraram.
+Troque o professor daquele avaliador ou use **Desativar avaliador**. Os atletas do grupo dele são divididos entre os outros grupos, e o rodízio continua em ordem crescente com os avaliadores que sobraram.
 </details>
 
 <details>
 <summary><b>Como a média é calculada?</b></summary>
 
-É a soma das notas que entram na média dividida pela quantidade delas, só com as notas que aquela bateria avalia. Exemplo, sem Kumitê: (Kihon + Katá + Teórica) ÷ 3. O arredondamento segue o que foi escolhido no exame.
+É a soma das notas que entram na média dividida pela quantidade delas, só com as notas que aquela bateria avalia. Exemplo, sem Kumitê: (Kihon + Katá + Teórica) ÷ 3. A faixa branca nunca conta Kumitê, mesmo numa bateria que avalia Kumitê. O arredondamento segue o que foi escolhido no exame.
 </details>
 
 <details>

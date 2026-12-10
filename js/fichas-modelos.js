@@ -258,7 +258,8 @@ const PROXIMO_ESTAGIO = { "": "I", I: "II", II: "III" };
 
 export function modeloDe(graduacao) {
   const g = String(graduacao || "").trim().toLowerCase();
-  const [base, est = ""] = g.split(/\s+/);
+  const [base, e = ""] = g.split(/\s+/);
+  const est = { 1: "I", 2: "II", 3: "III" }[e] || e;
 
   switch (base) {
     case "branca": return { id: "Bra-Amar", para: "AMARELA" };

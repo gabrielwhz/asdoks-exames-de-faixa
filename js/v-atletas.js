@@ -1,5 +1,4 @@
-import { sb, $, $$, esc, norm, toast, erroTexto, confirmar, comBotao, faixaHTML, lerNota, fmtNota, ICONE, FAIXAS_BASE, estagiosDe, separarFaixa, fmtData, modal, cmpAtleta } from "./lib.js";
-import { FAIXAS } from "./config.js";
+import { sb, $, $$, esc, norm, toast, erroTexto, confirmar, comBotao, faixaHTML, lerNota, fmtNota, ICONE, NOMES_FAIXAS, nomeFaixa, fmtData, modal, cmpAtleta } from "./lib.js";
 import { baixarPDF } from "./pdf.js";
 import { bateriaDe, mesaDe } from "./exame.js";
 
@@ -14,8 +13,7 @@ export function render(X, el) {
   }
 
   const prof = edit ? (edit.professor_nome || "") : ui.ult.professor;
-  const gAtual = separarFaixa(edit ? edit.graduacao : ui.ult.graduacao);
-  const est = estagiosDe(gAtual.base);
+  const gAtual = nomeFaixa(edit ? edit.graduacao : ui.ult.graduacao);
   const profLivre = ui.profLivre || !!edit;
 
   el.innerHTML = `<div class="cabeca"><div><h1>Atletas</h1><p class="mut">${X.mestre ? "Todos os atletas do exame." : "Cadastre seus alunos. Todos os professores veem a lista."}</p></div></div>
@@ -27,13 +25,8 @@ export function render(X, el) {
         <label class="campo">Graduação atual
           <select data-k="atl:grad" name="graduacao">
             <option value="">Selecione…</option>
-            ${FAIXAS_BASE.map(f => `<option value="${esc(f)}" ${f === gAtual.base ? "selected" : ""}>${esc(f)}</option>`).join("")}
-            ${gAtual.base && !FAIXAS_BASE.includes(gAtual.base) ? `<option value="${esc(gAtual.base)}" selected>${esc(gAtual.base)}</option>` : ""}
-          </select></label>
-        <label class="campo" id="estBox" ${est.length ? "" : "hidden"}>Estágio
-          <select data-k="atl:est" name="estagio">
-            <option value="">Lisa</option>
-            ${["I", "II", "III"].map(e => `<option value="${e}" ${e === gAtual.estagio ? "selected" : ""}>${e}</option>`).join("")}
+            ${NOMES_FAIXAS.map(f => `<option value="${esc(f)}" ${f === gAtual ? "selected" : ""}>${esc(f)}</option>`).join("")}
+            ${gAtual && !NOMES_FAIXAS.includes(gAtual) ? `<option value="${esc(gAtual)}" selected>${esc(gAtual)}</option>` : ""}
           </select></label>
         <label class="campo">Nota da prova teórica<input data-k="atl:teorica" name="teorica" class="so-nota" inputmode="decimal" placeholder="0 a 10" value="${edit ? fmtNota(edit.nota_teorica) : ""}"></label>
       </div>
@@ -62,22 +55,6 @@ export function render(X, el) {
     </section>`;
 
   const f = $("#fAtl", el);
-
-  const verEstagio = () => {
-    const tem = estagiosDe(f.graduacao.value).length > 0;
-
-    $("#estBox", el).hidden = !tem;
-
-    if (!tem) {
-      f.estagio.value = "";
-    }
-  };
-
-  f.graduacao.addEventListener("change", () => {
-    f.estagio.value = "";
-    verEstagio();
-  });
-  f.graduacao.addEventListener("restaurado", verEstagio);
 
   $("#atlPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfAtletas(X));
   $("#atlImportar", el).onclick = () => importar(X);
@@ -169,7 +146,7 @@ function pintarLista(X, el) {
 
     return `<li class="item">
       <div class="cresce">
-        <div class="linha-atleta"><b>${esc(a.nome)}</b><span class="sep">-</span><span>${a.idade != null ? a.idade + " anos" : "idade ?"}</span><span class="sep">-</span>${faixaHTML(a.graduacao)}<span class="sep">-</span><span title="Nota teórica">${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "sem nota"}</span>${a.faltou ? ' <span class="chip verm">Faltou</span>' : ""}</div>
+        <div class="linha-atleta"><b>${esc(a.nome)}</b><span class="sep">-</span><span>${a.idade != null ? a.idade + " anos" : "idade ?"}</span><span class="sep">-</span>${faixaHTML(a.graduacao)}<span class="sep">-</span><span title="Nota teórica">${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "sem nota"}</span>${a.faltou ? ' <span class="chip verm">Ausente</span>' : ""}</div>
         <div class="meta"><span>Prof. ${esc(a.professor_nome || "—")}</span><span>${onde}</span></div>
       </div>
       ${podeEditar(X, a) ? `<div class="acoes">
@@ -183,7 +160,7 @@ async function salvar(X, f, el) {
   const ui = X.ui.atl;
   const nome = f.nome.value.trim().replace(/\s+/g, " ");
   const idade = f.idade.value === "" ? null : parseInt(f.idade.value, 10);
-  const graduacao = (f.graduacao.value + (f.estagio.value && estagiosDe(f.graduacao.value).length ? " " + f.estagio.value : "")).trim();
+  const graduacao = f.graduacao.value.trim();
   const teorica = lerNota(f.teorica.value);
   const professor = (f.professor ? f.professor.value : ui.ult.professor).trim();
 
@@ -304,13 +281,12 @@ function pdfAtletas(X) {
 }
 
 function acharFaixa(txt) {
-  let t = norm(txt).replace(/^faixa\s+/, "").replace(/\s+lisa$/, "").replace(/[º°ª]/g, "");
+  const t = norm(txt).replace(/^faixa\s+/, "").replace(/\s+lisa$/, "").replace(/[º°ª]/g, "")
+    .replace(/\s*-?\s*(primeiro|segundo|terceiro)\s*/, (_, o) => " " + { primeiro: 1, segundo: 2, terceiro: 3 }[o] + " ")
+    .replace(/\s*est[aá]gio\s*/, " ").replace(/\s+/g, " ").trim();
+  const n = nomeFaixa(t);
 
-  t = t.replace(/\s+(3|iii)$/, " III").replace(/\s+(2|ii)$/, " II").replace(/\s+(1|i)$/, " I");
-
-  const f = FAIXAS.find(x => norm(x.nome) === norm(t));
-
-  return f ? f.nome : "";
+  return NOMES_FAIXAS.includes(n) ? n : "";
 }
 
 function analisarLinha(linha) {

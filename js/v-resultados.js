@@ -1,5 +1,5 @@
-import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, fmtMedia, COMP, regraTexto, ICONE, fmtData, comBotao, toast } from "./lib.js";
-import { atletasDaBateria, nomeMembro, mesaDe, cronHTML } from "./exame.js";
+import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, fmtMedia, COMP, regraTexto, ICONE, fmtData, comBotao, toast, semKumite } from "./lib.js";
+import { atletasDaBateria, nomeMembro, mesaDe, cronHTML, cronFasesHTML } from "./exame.js";
 import { baixarPDF } from "./pdf.js";
 import { baixarFichas } from "./fichas-pdf.js";
 import { graficoTemposHTML } from "./grafico-tempos.js";
@@ -7,12 +7,14 @@ import { graficoTemposHTML } from "./grafico-tempos.js";
 const SIT = {
   aprovado: { t: "Aprovado", c: "verde" },
   reprovado: { t: "Reprovado", c: "verm" },
-  faltou: { t: "Faltou", c: "" },
+  faltou: { t: "Ausente", c: "" },
   incompleto: { t: "Notas faltando", c: "ouro" }
 };
 
 const compsDa = (X, b) => X.ex.componentes.filter(c => c === "teorica" || b.notas.includes(c));
 const colunasDa = b => [...b.notas, "teorica"];
+const naoFaz = (a, c) => c === "kumite" && semKumite(a.graduacao);
+const avisoBranca = (b, linhas) => b.notas.includes("kumite") && linhas.some(a => semKumite(a.graduacao));
 
 function linhasFiltradas(X, b) {
   const ui = X.ui.res;
@@ -40,7 +42,7 @@ export function render(X, el) {
     <div class="placar">
       <div class="cartao num-card verde"><b>${conta("aprovado")}</b><span>Aprovados</span></div>
       <div class="cartao num-card verm"><b>${conta("reprovado")}</b><span>Reprovados</span></div>
-      <div class="cartao num-card"><b>${conta("faltou")}</b><span>Faltas</span></div>
+      <div class="cartao num-card"><b>${conta("faltou")}</b><span>Ausentes</span></div>
       <div class="cartao num-card ouro"><b>${conta("incompleto")}</b><span>Notas faltando</span></div>
     </div>
     ${pend.length ? `<p class="mut">Aguardando finalizar: ${pend.map(b => esc(b.nome)).join(", ")}.</p>` : ""}
@@ -66,8 +68,9 @@ export function render(X, el) {
         return "";
       }
 
-      return `<section class="cartao tabela-res"><div class="linha"><h2 class="cresce">${esc(b.nome)}</h2>${cronHTML(b)}</div>
-        <p class="mut peq">Média = (${comps.map(c => COMP[c]).join(" + ")}) ÷ ${comps.length}</p>
+      return `<section class="cartao tabela-res"><div class="linha quebra"><h2 class="cresce">${esc(b.nome)}</h2>${cronHTML(b)}</div>
+        ${cronFasesHTML(b)}
+        <p class="mut peq">Média = (${comps.map(c => COMP[c]).join(" + ")}) ÷ ${comps.length}${avisoBranca(b, linhas) ? ". Faixa branca não faz Kumitê: a média dela não conta essa nota." : ""}</p>
         <div class="rolagem"><table class="tab">
           <thead><tr><th>Atleta</th><th>Professor</th>${cols.map(c => `<th class="n ${comps.includes(c) ? "" : "fora"}">${COMP[c]}</th>`).join("")}<th class="n">Média</th><th>Situação</th></tr></thead>
           <tbody>${linhas.map(a => {
@@ -76,7 +79,7 @@ export function render(X, el) {
 
             return `<tr><td><b>${esc(a.nome)}</b><div class="meta">${faixaHTML(a.graduacao)}</div></td>
               <td>${esc(a.professor_nome || "—")}</td>
-              ${cols.map(c => `<td class="n ${comps.includes(c) ? "" : "fora"}">${r && r[c] != null ? fmtNota(r[c]) : "—"}</td>`).join("")}
+              ${cols.map(c => naoFaz(a, c) ? `<td class="n fora" title="Faixa branca não faz Kumitê">×</td>` : `<td class="n ${comps.includes(c) ? "" : "fora"}">${r && r[c] != null ? fmtNota(r[c]) : "—"}</td>`).join("")}
               <td class="n"><b>${r && r.media != null ? fmtMedia(r.media, X.ex) : "—"}</b></td>
               <td><span class="chip ${s.c}">${s.t}</span></td></tr>`;
           }).join("")}</tbody></table></div></section>`;
@@ -113,13 +116,13 @@ function pdfResultados(X, fin) {
       const r = X.resultados[a.id];
 
       return [a.nome, a.graduacao || "-", a.professor_nome || "-",
-        ...cols.map(c => r && r[c] != null ? fmtNota(r[c]) : "-"),
+        ...cols.map(c => naoFaz(a, c) ? "x" : r && r[c] != null ? fmtNota(r[c]) : "-"),
         r && r.media != null ? fmtMedia(r.media, X.ex) : "-",
         (SIT[r?.situacao] || { t: "-" }).t];
     });
 
     return {
-      titulo: `${b.nome}  (média = ${comps.map(c => COMP[c]).join(" + ")} / ${comps.length})`,
+      titulo: `${b.nome}  (média = ${comps.map(c => COMP[c]).join(" + ")} / ${comps.length}${avisoBranca(b, linhasFiltradas(X, b)) ? "; faixa branca sem Kumitê" : ""})`,
       colunas: ["Atleta", "Graduação", "Professor", ...cols.map(c => COMP[c]), "Média", "Situação"],
       linhas,
       estilos: Object.fromEntries([...cols.map((_, i) => [3 + i, { halign: "center" }]), [3 + cols.length, { halign: "center", fontStyle: "bold" }]]),
@@ -137,7 +140,7 @@ function pdfResultados(X, fin) {
   return baixarPDF({
     titulo: `${X.ex.nome} - Resultados`,
     subtitulo: [X.ex.data ? fmtData(X.ex.data) : "", X.ex.local, ui.prof ? `Professor: ${ui.prof}` : ""].filter(Boolean).join(" - "),
-    resumo: `Aprovados: ${qtd("Aprovado")}   Reprovados: ${qtd("Reprovado")}   Faltas: ${qtd("Faltou")}   Notas faltando: ${qtd("Notas faltando")}   (mínima ${fmtNota(X.ex.media_minima)})`,
+    resumo: `Aprovados: ${qtd("Aprovado")}   Reprovados: ${qtd("Reprovado")}   Ausentes: ${qtd("Ausente")}   Notas faltando: ${qtd("Notas faltando")}   (mínima ${fmtNota(X.ex.media_minima)})`,
     arquivo: `Resultados - ${X.ex.nome}`,
     paisagem: true,
     secoes
@@ -162,14 +165,14 @@ function pdfFichas(X, fin) {
       notas: {
         kihon: b.notas.includes("kihon") ? n.kihon : null,
         kata: b.notas.includes("kata") ? n.kata : null,
-        kumite: b.notas.includes("kumite") ? n.kumite : null,
+        kumite: b.notas.includes("kumite") && !semKumite(a.graduacao) ? n.kumite : null,
         kihon_por: por("kihon"),
         kata_por: por("kata"),
         kumite_por: por("kumite")
       },
       media: r.media != null ? fmtMedia(r.media, X.ex) : null,
       situacao: r.situacao,
-      extra: [b.nome, g ? `Grupo ${g.numero}` : "", `Prof. ${a.professor_nome || "-"}`, r.situacao === "faltou" ? "FALTOU" : ""].filter(Boolean).join(" - ")
+      extra: [b.nome, g ? `Grupo ${g.numero}` : "", `Prof. ${a.professor_nome || "-"}`, r.situacao === "faltou" ? "AUSENTE" : ""].filter(Boolean).join(" - ")
     };
   }));
 
