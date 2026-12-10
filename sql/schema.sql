@@ -51,6 +51,9 @@ create table if not exists public.exames (
   componentes   text[] not null default array['kihon','kata','kumite','teorica']
                 check (componentes <@ array['kihon','kata','kumite','teorica'] and cardinality(componentes) > 0),
   media_minima  numeric(4,2) not null default 7 check (media_minima between 0 and 10),
+  -- como a média é escrita: 1 ou 2 casas decimais, arredondando para cima ou do jeito normal
+  casas_decimais int not null default 1 check (casas_decimais in (1, 2)),
+  arredondamento text not null default 'cima' check (arredondamento in ('cima', 'normal')),
   created_at    timestamptz not null default now()
 );
 
@@ -145,6 +148,8 @@ create index if not exists notas_exame_idx on public.notas (exame_id);
 
 -- Atualização de quem já rodou uma versão anterior deste arquivo
 alter table public.baterias add column if not exists fase text not null default 'kihon';
+alter table public.exames add column if not exists casas_decimais int not null default 1;
+alter table public.exames add column if not exists arredondamento text not null default 'cima';
 alter table public.mesas add column if not exists ativa boolean not null default true;
 alter table public.baterias add column if not exists notas text[] not null default array['kihon','kata','kumite'];
 alter table public.baterias drop column if exists liberadas;
@@ -206,7 +211,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare
   a public.atletas; b public.baterias; e public.exames; n public.notas;
   v_soma numeric := 0; v_qtd int := 0; v_falta boolean := false;
-  v_val numeric; v_comp text; v_media numeric; v_sit text; v_usadas text[] := '{}';
+  v_val numeric; v_comp text; v_media numeric; v_sit text; v_usadas text[] := '{}'; v_fator numeric;
 begin
   select * into a from public.atletas where id = p_atleta;
   if not found then return; end if;
@@ -248,7 +253,12 @@ begin
   elsif v_falta or v_qtd = 0 then
     v_sit := 'incompleto'; v_media := null;
   else
-    v_media := ceil(v_soma * 100 / v_qtd) / 100;  -- centésimos sempre para cima
+    v_fator := power(10, e.casas_decimais);
+    if e.arredondamento = 'cima' then
+      v_media := ceil(v_soma * v_fator / v_qtd) / v_fator;   -- ex.: 7,25 -> 7,3 ; 8,41 -> 8,5
+    else
+      v_media := round(v_soma / v_qtd, e.casas_decimais);    -- ex.: 7,25 -> 7,3 ; 8,41 -> 8,4
+    end if;
     v_sit := case when v_media >= e.media_minima then 'aprovado' else 'reprovado' end;
   end if;
 
@@ -288,7 +298,8 @@ create or replace function public.trg_exame_regras()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare r record;
 begin
-  if new.componentes is distinct from old.componentes or new.media_minima is distinct from old.media_minima then
+  if new.componentes is distinct from old.componentes or new.media_minima is distinct from old.media_minima
+     or new.casas_decimais is distinct from old.casas_decimais or new.arredondamento is distinct from old.arredondamento then
     for r in select a.id from public.atletas a join public.baterias b on b.id = a.bateria_id
              where a.exame_id = new.id and b.status = 'finalizada' loop
       perform public.recalcular_resultado(r.id);

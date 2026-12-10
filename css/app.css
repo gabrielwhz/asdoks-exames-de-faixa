@@ -1179,3 +1179,12 @@ button.fase:disabled { cursor: default; }
 .import-tab td, .import-tab th { padding: 6px 8px; font-size: .88rem; }
 .import-tab tr.erro td { background: #FBE6E8; }
 .import-tab .motivo { color: var(--verm); font-weight: 600; }
+
+.linha-atleta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+
+.linha-atleta .sep { color: var(--mut); }

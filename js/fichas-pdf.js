@@ -326,7 +326,7 @@ export async function baixarFichas({ exame, data, clube = "", atletas, arquivo }
       modelo,
       idade: a.idade != null ? String(a.idade) : "",
       teorica: a.teorica != null ? fmtNota(a.teorica) : "",
-      media: a.media != null ? fmtNota(a.media) : (a.situacao === "faltou" ? "FALTOU" : ""),
+      media: a.media != null ? (typeof a.media === "string" ? a.media : fmtNota(a.media)) : (a.situacao === "faltou" ? "FALTOU" : ""),
       notas: {
         kihon: a.notas.kihon != null ? fmtNota(a.notas.kihon) : "",
         kata: a.notas.kata != null ? fmtNota(a.notas.kata) : "",

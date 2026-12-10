@@ -192,7 +192,16 @@ export function fmtNota(n) {
 }
 
 // Mesmo cálculo do banco de dados (para mostrar a prévia na tela).
-export function calcularMedia(valores, componentes, minima) {
+// Média escrita com as casas decimais do exame (ex.: 1 casa -> "7,8"; 2 casas -> "7,75").
+export function fmtMedia(v, ex) {
+  if (v == null || v === "" || isNaN(v)) {
+    return "";
+  }
+
+  return Number(v).toFixed(ex?.casas_decimais ?? 2).replace(".", ",");
+}
+
+export function calcularMedia(valores, componentes, minima, casas = 2, arred = "cima") {
   const usadas = componentes.filter(c => COMP[c]);
   const faltam = usadas.filter(c => valores[c] == null || valores[c] === "");
 
@@ -201,8 +210,10 @@ export function calcularMedia(valores, componentes, minima) {
   }
 
   const soma = usadas.reduce((s, c) => s + Number(valores[c]), 0);
-  // centésimos sempre arredondados para cima (igual ao banco)
-  const media = Math.ceil(Math.round(soma * 100 * 1e6 / usadas.length) / 1e6) / 100;
+  // mesmo arredondamento do banco: casas decimais do exame, para cima ou normal
+  const f = 10 ** casas;
+  const bruto = Math.round(soma * f * 1e6 / usadas.length) / 1e6;
+  const media = (arred === "cima" ? Math.ceil(bruto) : Math.round(bruto)) / f;
 
   return { media, aprovado: media >= Number(minima), faltam: [] };
 }
@@ -210,7 +221,10 @@ export function calcularMedia(valores, componentes, minima) {
 export function regraTexto(ex) {
   const n = ex.componentes.length;
 
-  return `Média = (${ex.componentes.map(c => COMP[c]).join(" + ")}) ÷ ${n} · aprovado com ${fmtNota(ex.media_minima)} ou mais`;
+  const casas = ex.casas_decimais ?? 2;
+  const arred = (ex.arredondamento ?? "cima") === "cima" ? "para cima" : "arredondamento normal";
+
+  return `Média = (${ex.componentes.map(c => COMP[c]).join(" + ")}) ÷ ${n}, com ${casas} casa${casas > 1 ? "s" : ""} decimal${casas > 1 ? "is" : ""} (${arred}) · aprovado com ${fmtNota(ex.media_minima)} ou mais`;
 }
 
 // ---------------------------------------------------------------- scripts sob demanda

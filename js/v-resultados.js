@@ -1,6 +1,6 @@
 // Aba "Resultados": médias calculadas ao finalizar cada bateria, visíveis para todos.
 
-import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, COMP, regraTexto, ICONE, fmtData, comBotao, toast } from "./lib.js";
+import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, fmtMedia, COMP, regraTexto, ICONE, fmtData, comBotao, toast } from "./lib.js";
 import { atletasDaBateria, nomeMembro, mesaDe, cronHTML } from "./exame.js";
 import { baixarPDF } from "./pdf.js";
 import { baixarFichas } from "./fichas-pdf.js";
@@ -78,7 +78,7 @@ export function render(X, el) {
             return `<tr><td><b>${esc(a.nome)}</b><div class="meta">${faixaHTML(a.graduacao)}</div></td>
               <td>${esc(a.professor_nome || "—")}</td>
               ${cols.map(c => `<td class="n ${comps.includes(c) ? "" : "fora"}">${r && r[c] != null ? fmtNota(r[c]) : "—"}</td>`).join("")}
-              <td class="n"><b>${r && r.media != null ? fmtNota(r.media) : "—"}</b></td>
+              <td class="n"><b>${r && r.media != null ? fmtMedia(r.media, X.ex) : "—"}</b></td>
               <td><span class="chip ${s.c}">${s.t}</span></td></tr>`;
           }).join("")}</tbody></table></div></section>`;
     }).join("") || `<p class="mut vazio-mini">Nenhum atleta encontrado.</p>`;
@@ -115,7 +115,7 @@ function pdfResultados(X, fin) {
 
       return [a.nome, a.graduacao || "-", a.professor_nome || "-",
         ...cols.map(c => r && r[c] != null ? fmtNota(r[c]) : "-"),
-        r && r.media != null ? fmtNota(r.media) : "-",
+        r && r.media != null ? fmtMedia(r.media, X.ex) : "-",
         (SIT[r?.situacao] || { t: "-" }).t];
     });
 
@@ -169,7 +169,7 @@ function pdfFichas(X, fin) {
         kata_por: por("kata"),
         kumite_por: por("kumite")
       },
-      media: r.media,
+      media: r.media != null ? fmtMedia(r.media, X.ex) : null,
       situacao: r.situacao,
       extra: [b.nome, g ? `Grupo ${g.numero}` : "", `Prof. ${a.professor_nome || "-"}`, r.situacao === "faltou" ? "FALTOU" : ""].filter(Boolean).join(" - ")
     };

@@ -6,7 +6,7 @@
 // - A cada giro do mestre, todos os grupos andam uma mesa: Katá com outro examinador, depois Kumitê com outro.
 
 import { sb, $, $$, esc, cmpNome, cmpAtleta, norm, toast, modal, confirmar, comBotao, faixaHTML, faixaIdx,
-  COMP, FASES, lerNota, fmtNota, ICONE, pedirSenha } from "./lib.js";
+  COMP, FASES, lerNota, fmtNota, fmtMedia, ICONE, pedirSenha } from "./lib.js";
 import { bateriaDe, mesaDe, mesasDaBateria, mesasAtivas, cronHTML, atletasDoGrupo, atletasDaBateria, nomeMembro, statusHTML,
   mesaNaFase, grupoNaMesa, atletasNaMesaAgora, confirmado, pendentes } from "./exame.js";
 
@@ -582,7 +582,7 @@ function linhaAtleta(X, a, b) {
   const conteudo = `<div class="cresce"><b>${esc(a.nome)}</b>${a.faltou ? ' <span class="chip verm">Faltou</span>' : ""}
       <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
     ${b ? `<div class="notas-mini">${b.notas.map(c => `<span title="${COMP[c]}" class="${!fin && b.fase === c ? "atual" : ""}"><small>${COMP[c].slice(0, 2)}</small>${n[c] != null ? fmtNota(n[c]) : "—"}</span>`).join("")}
-      ${fin && r ? `<span class="res ${r.situacao}" title="Média"><small>Méd</small>${r.media != null ? fmtNota(r.media) : "—"}</span>` : ""}</div>` : ""}`;
+      ${fin && r ? `<span class="res ${r.situacao}" title="Média"><small>Méd</small>${r.media != null ? fmtMedia(r.media, X.ex) : "—"}</span>` : ""}</div>` : ""}`;
 
   return X.mestre
     ? `<li><button type="button" class="item item-btn" data-atl="${a.id}">${conteudo}</button></li>`

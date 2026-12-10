@@ -172,8 +172,7 @@ function pintarLista(X, el) {
 
     return `<li class="item">
       <div class="cresce">
-        <b>${esc(a.nome)}</b>${a.faltou ? ' <span class="chip verm">Faltou</span>' : ""}
-        <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : "idade —"}</span><span>Teórica: ${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "—"}</span></div>
+        <div class="linha-atleta"><b>${esc(a.nome)}</b><span class="sep">-</span><span>${a.idade != null ? a.idade + " anos" : "idade ?"}</span><span class="sep">-</span>${faixaHTML(a.graduacao)}<span class="sep">-</span><span title="Nota teórica">${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "sem nota"}</span>${a.faltou ? ' <span class="chip verm">Faltou</span>' : ""}</div>
         <div class="meta"><span>Prof. ${esc(a.professor_nome || "—")}</span><span>${onde}</span></div>
       </div>
       ${podeEditar(X, a) ? `<div class="acoes nao-imprime">
@@ -300,9 +299,9 @@ function pdfAtletas(X) {
     resumo: `${lista.length} atleta(s)`,
     arquivo: `Atletas - ${X.ex.nome}`,
     secoes: [{
-      colunas: ["#", "Nome", "Graduação", "Idade", "Teórica", "Professor", "Bateria"],
-      linhas: lista.map((a, i) => [i + 1, a.nome, a.graduacao || "-", a.idade ?? "-", a.nota_teorica != null ? fmtNota(a.nota_teorica) : "-", a.professor_nome || "-", onde(a)]),
-      estilos: { 0: { cellWidth: 9 }, 3: { halign: "center" }, 4: { halign: "center" } }
+      colunas: ["#", "Nome", "Idade", "Faixa", "Nota Teórica", "Professor", "Bateria"],
+      linhas: lista.map((a, i) => [i + 1, a.nome, a.idade ?? "-", a.graduacao || "-", a.nota_teorica != null ? fmtNota(a.nota_teorica) : "-", a.professor_nome || "-", onde(a)]),
+      estilos: { 0: { cellWidth: 9 }, 2: { halign: "center" }, 4: { halign: "center" } }
     }]
   });
 }
@@ -331,6 +330,13 @@ function analisarLinha(linha) {
 
   const r = { nome: "", idade: null, graduacao: "", teorica: null, professor: "", erros: [] };
   const sobras = [];
+
+  // "Branca 8,5" (faixa e nota sem traço entre elas) vira duas partes
+  partes = partes.flatMap(p => {
+    const m = /^(.*\S)\s+(\d{1,2}(?:[.,]\d{1,2})?)$/.exec(p);
+
+    return m && acharFaixa(m[1]) && !acharFaixa(p) ? [m[1], m[2]] : [p];
+  });
 
   partes.forEach(p => {
     const idade = /^(\d{1,3})\s*(anos?)?$/i.exec(p);
@@ -378,8 +384,8 @@ function importar(X) {
     titulo: "Importar lista de atletas",
     largo: true,
     corpo: `<div class="pilha">
-      <p class="mut peq">Cole a lista, um atleta por linha, no formato <b>Nome - idade - graduação</b> (ex.: <i>João Davi Ferreira Macedo - 6 anos - Laranja</i>). Também funciona colando colunas do Excel. Se tiver, a nota da prova teórica pode vir depois da graduação.</p>
-      <textarea class="import-area" id="impTexto" placeholder="João Davi Ferreira Macedo - 6 anos - Laranja&#10;Ayala Passos Lima - 11 anos - Branca"></textarea>
+      <p class="mut peq">Cole a lista, um atleta por linha, no formato <b>Nome - Idade - Faixa - Nota Teórica</b> (ex.: <i>João Davi Ferreira Macedo - 6 anos - Laranja - 8,5</i>). A nota teórica pode ficar de fora. Também funciona colando colunas do Excel.</p>
+      <textarea class="import-area" id="impTexto" placeholder="João Davi Ferreira Macedo - 6 anos - Laranja - 8,5&#10;Ayala Passos Lima - 11 anos - Branca - 9"></textarea>
       <label class="campo">Professor desses atletas<input id="impProf" maxlength="120" value="${esc(X.ui.atl?.ult?.professor || X.perfil.nome || "")}"></label>
       <div><button type="button" class="btn alt" id="impAnalisar">Conferir lista</button></div>
       <div id="impPrevia"></div>
