@@ -1,0 +1,22 @@
+{
+  "name": "exame-de-faixa-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App Android e iPhone do Exame de Faixa: abre o site publicado, igual ao navegador.",
+  "scripts": {
+    "configurar": "node configurar.js",
+    "icones": "capacitor-assets generate --iconBackgroundColor '#15203B' --iconBackgroundColorDark '#15203B' --splashBackgroundColor '#15203B' --splashBackgroundColorDark '#15203B'"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/ios": "7.6.11",
+    "@capacitor/share": "7.0.4",
+    "@capacitor/status-bar": "7.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "7.6.11"
+  }
+}

@@ -1,5 +1,3 @@
-// Aba "Exame": informações, equipe de professores, convites e ajustes.
-
 import { sb, $, $$, esc, toast, erroTexto, confirmar, comBotao, iniciais, quando, fmtData, regraTexto } from "./lib.js";
 import { formExameHTML, lerFormExame } from "./form-exame.js";
 

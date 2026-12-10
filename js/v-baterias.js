@@ -1,10 +1,3 @@
-// Aba "Baterias": geração automática, rodízio entre mesas, controle ao vivo (mestre) e acompanhamento (todos).
-//
-// Como funciona o rodízio:
-// - Cada mesa tem um examinador fixo.
-// - Cada grupo de atletas começa numa mesa (Kihon).
-// - A cada giro do mestre, todos os grupos andam uma mesa: Katá com outro examinador, depois Kumitê com outro.
-
 import { graficoTemposHTML } from "./grafico-tempos.js";
 import { sb, $, $$, esc, cmpNome, cmpAtleta, norm, toast, modal, confirmar, comBotao, faixaHTML, faixaIdx,
   COMP, FASES, lerNota, fmtNota, fmtMedia, ICONE, pedirSenha } from "./lib.js";
@@ -29,8 +22,6 @@ export function render(X, el) {
 
 const rodada = b => b.notas.indexOf(b.fase) + 1;
 
-// ================================================================ progresso
-
 function progresso(X, atletas, b) {
   const pres = atletas.filter(a => !a.faltou);
   const p = {};
@@ -47,8 +38,6 @@ const progressoHTML = (pr, b, atual) => `<div class="progresso" style="grid-temp
 
   return `<div class="prog ${c === atual ? "ativa" : ""}"><span>${COMP[c]}</span><b>${pr[c]}/${pr.total}</b><i style="width:${pct}%"></i></div>`;
 }).join("")}</div>`;
-
-// ================================================================ lista
 
 function renderLista(X, el) {
   const ui = X.ui.bat;
@@ -120,9 +109,6 @@ function cartaoBateria(X, b) {
   </a>`;
 }
 
-// ================================================================ gerador
-
-// Graduações que ainda têm atletas sem bateria, na ordem das faixas.
 function gradsLivres(sem) {
   const mapa = new Map();
 
@@ -196,9 +182,6 @@ function lerGerador(el, exigirGrads = true) {
 
 const dividir = (k, n) => Array.from({ length: n }, (_, i) => Math.floor(k / n) + (i < k % n ? 1 : 0));
 
-// Junta os atletas das graduações escolhidas e divide em baterias de até "total" atletas.
-// Se passar do limite, cria mais de uma bateria, com tamanhos equilibrados.
-// Dentro de cada bateria, os atletas são divididos igualmente entre os avaliadores (um grupo por mesa).
 function montarPlano(X, sem, { ex, grads, total, notas }) {
   const lista = sem.filter(a => grads.includes(norm(a.graduacao)))
     .sort((a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao) || cmpNome(a.nome, b.nome));
@@ -315,7 +298,6 @@ function ligarGerador(X, el, sem) {
     };
 
     $("#gCriar", el).onclick = e => comBotao(e.currentTarget, async () => {
-      // descarta atletas que mudaram desde a prévia
       const livres = new Set(X.atletas.filter(a => !a.bateria_id).map(a => a.id));
       const plano = ui.plano.map(b => ({ ...b, mesas: b.mesas.map(m => ({ ...m, atletas: m.atletas.filter(id => livres.has(id)) })) }));
       const { data, error } = await sb.rpc("criar_baterias", { p_exame: X.id, p_plano: plano });
@@ -332,8 +314,6 @@ function ligarGerador(X, el, sem) {
     });
   }
 }
-
-// ================================================================ detalhe da bateria
 
 function renderBateria(X, el, b) {
   const mesas = mesasDaBateria(b.id);
@@ -539,7 +519,6 @@ function botoesStatus(b) {
   }
 }
 
-// Mesa (avaliador fixo), o grupo que está nela na fase atual e a confirmação.
 function mesaHTML(X, b, m, mesas) {
   const fin = b.status === "finalizada";
 
@@ -596,8 +575,6 @@ function ligarLinhas(X, el) {
     bt.onclick = () => editarAtleta(X, bt.dataset.atl);
   });
 }
-
-// ================================================================ ações do mestre
 
 async function atualizar(X) {
   await X.recarregar();
@@ -721,7 +698,6 @@ function renomear(X, b) {
   });
 }
 
-// Janela do mestre: mudar de grupo, marcar falta e corrigir notas.
 function editarAtleta(X, id) {
   const a = X.atletas.find(x => x.id === id);
 

@@ -1,6 +1,4 @@
-// Fichas oficiais FBKI preenchidas (uma por atleta, duas por página), no layout da planilha "Fichas Exames de Faixa".
-
-import { carregarScript, fmtNota } from "./lib.js";
+import { carregarScript, fmtNota, salvarPDF } from "./lib.js";
 import { MODELOS, GERAIS, KATA_ITENS, KATA_ESCALA, KUMITE_ITENS, modeloDe } from "./fichas-modelos.js";
 import { nomeArquivo } from "./pdf.js";
 
@@ -30,8 +28,6 @@ async function carregarImagem(url) {
 
 const limpo = v => String(v ?? "").replace(/[—–]/g, "-").replace(/[^\x20-\x7E -ÿ]/g, "");
 
-// ---------------------------------------------------------------- desenho básico
-
 function ferramentas(doc) {
   const caixa = (x, y, w, h, fundo = false, grossa = false) => {
     doc.setLineWidth(grossa ? 0.45 : 0.2);
@@ -45,7 +41,6 @@ function ferramentas(doc) {
     }
   };
 
-  // escreve diminuindo a fonte até caber na largura
   const texto = (t, x, y, { w = 0, tam = 8, neg = false, alinha = "left", cor = 0 } = {}) => {
     const s = limpo(t);
 
@@ -74,7 +69,6 @@ function ferramentas(doc) {
     }
   };
 
-  // quadradinho de marcar, com X quando marcado
   const marca = (x, y, lado, marcado) => {
     doc.setLineWidth(0.25);
     doc.rect(x, y, lado, lado);
@@ -89,8 +83,7 @@ function ferramentas(doc) {
   return { caixa, texto, celula, marca };
 }
 
-// "EXAME PARA" com quadradinho marcado na faixa que o atleta vai receber.
-function exameParaHTML(doc, F, x, y, w, h, mod, alvo) {
+function desenharExamePara(doc, F, x, y, w, h, mod, alvo) {
   F.caixa(x, y, w, h);
 
   if (mod.id === "Verd-Estágio") {
@@ -119,13 +112,10 @@ function exameParaHTML(doc, F, x, y, w, h, mod, alvo) {
   F.texto(t, px + 3.5, y + h / 2, { tam: 8, neg: true });
 }
 
-// ---------------------------------------------------------------- uma ficha
-
 function ficha(doc, F, y0, d) {
   const mod = MODELOS[d.modelo.id];
   const dan = !!mod.dan;
 
-  // ===== parte de cima (resumo)
   const hTopo = dan ? 68 : 46;
 
   F.caixa(X0, y0, W, hTopo, false, true);
@@ -148,7 +138,7 @@ function ficha(doc, F, y0, d) {
   F.celula("", X0 + 95, y, 50, 6);
   F.texto("Idade:", X0 + 95, y + 3, { tam: 8, neg: true });
   F.texto(d.idade, X0 + 118, y + 3, { w: 27, tam: 8.5, neg: true, alinha: "center" });
-  exameParaHTML(doc, F, X0 + 147, y, 41, 6, d.modelo, d.modelo);
+  desenharExamePara(doc, F, X0 + 147, y, 41, 6, d.modelo, d.modelo);
 
   y += 7.5;
   F.celula("NOTAS", X0 + 10, y, 120, 5, { fundo: true, neg: true, alinha: "center", tam: 8.5 });
@@ -191,14 +181,12 @@ function ficha(doc, F, y0, d) {
     F.celula("( ) SIM   ( ) NÃO", X0 + 147, y + 31.8, 41, 4.6, { tam: 6.5, alinha: "center" });
   }
 
-  // linha de corte
   y = y0 + hTopo + 1.5;
   doc.setLineDashPattern([0.6, 0.6], 0);
   doc.setLineWidth(0.2);
   doc.line(X0, y, X0 + W, y);
   doc.setLineDashPattern([], 0);
 
-  // ===== parte de baixo (detalhada)
   const yb = y + 1.5;
   const hBaixo = dan ? 118 : 90;
 
@@ -220,7 +208,7 @@ function ficha(doc, F, y0, d) {
   F.texto(d.nome, X0 + 15, y + 3, { w: 80, tam: 8.5, neg: true, alinha: "center" });
   F.celula("NOTA FINAL", X0 + 96, y, 24, 6, { fundo: true, neg: true, tam: 8 });
   F.celula(d.media, X0 + 120, y, 25, 6, { neg: true, tam: 9, alinha: "center" });
-  exameParaHTML(doc, F, X0 + 147, y, 41, 6, d.modelo, d.modelo);
+  desenharExamePara(doc, F, X0 + 147, y, 41, 6, d.modelo, d.modelo);
   y += 7;
 
   const H = 3.5;
@@ -264,7 +252,7 @@ function ficha(doc, F, y0, d) {
 
     F.celula(mod.kihonTitulo, X0 + 2, y, 143, 4.2, { fundo: true, neg: true, alinha: "center", tam: 7 });
     [0, 1, 2].forEach(c => lista(null, mod.kihon[c] || [], X0 + 2 + c * 47.67, y + 4.2, 47.67, linhas));
-    lista("BASES", mod.bases.length && d.modelo.id !== "Rox-Mar" ? mod.bases : (mod.bases || []), X0 + 147, y, 41, linhas);
+    lista("BASES", mod.bases, X0 + 147, y, 41, linhas);
     y += 4.2 + linhas * H + 2;
 
     F.celula("GERAIS", X0 + 2, y, 94, 4.2, { fundo: true, neg: true, alinha: "center", tam: 7 });
@@ -287,9 +275,6 @@ function ficha(doc, F, y0, d) {
   return yb + hBaixo;
 }
 
-// ---------------------------------------------------------------- arquivo
-
-// atletas: [{ nome, idade, graduacao, teorica, notas: {kihon, kata, kumite, kihon_por...}, media, situacao, extra }]
 export async function baixarFichas({ exame, data, clube = "", atletas, arquivo }) {
   await carregarScript(JSPDF);
 
@@ -303,7 +288,6 @@ export async function baixarFichas({ exame, data, clube = "", atletas, arquivo }
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const F = ferramentas(doc);
 
-  // duas fichas por página; a ficha de 1º Dan é maior e ocupa a página sozinha
   let ocupadas = 0;
 
   atletas.forEach((a, i) => {
@@ -338,5 +322,5 @@ export async function baixarFichas({ exame, data, clube = "", atletas, arquivo }
     });
   });
 
-  doc.save(`${nomeArquivo(arquivo || `Fichas - ${exame}`)}.pdf`);
+  await salvarPDF(doc, `${nomeArquivo(arquivo || `Fichas - ${exame}`)}.pdf`);
 }

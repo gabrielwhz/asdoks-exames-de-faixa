@@ -1,6 +1,3 @@
-// Aba "Fichas": o examinador lança a nota da fase atual para o grupo que está na mesa dele agora.
-// Quando o mestre gira os grupos, a ficha troca sozinha para o próximo grupo e a próxima nota.
-
 import { sb, $$, esc, toast, erroTexto, faixaHTML, COMP, lerNota, fmtNota, ICONE, comBotao, confirmar } from "./lib.js";
 import { minhasMesasAtivas, bateriaDe, mesasDaBateria, atletasDoGrupo, grupoNaMesa, statusHTML, confirmado, cronHTML } from "./exame.js";
 
@@ -55,8 +52,8 @@ function blocoMesa(X, m) {
 
   return `<section class="bloco-mesa" ${pausada ? 'data-pausada="1"' : ""}>
     <div class="cartao ficha-cab">
-      <div class="linha"><div class="cresce"><small class="mut">${esc(b.nome)} · Mesa ${m.numero}</small>
-        <h2>${COMP[b.fase]} <span class="mut">— Grupo ${gNum}</span></h2></div>${cronHTML(b)}${statusHTML(b.status)}</div>
+      <div class="linha quebra"><small class="mut cresce">${esc(b.nome)} · Mesa ${m.numero}</small>${cronHTML(b)}${statusHTML(b.status)}</div>
+      <h2 class="ficha-titulo">${COMP[b.fase]} <span class="mut">— Grupo ${gNum}</span></h2>
       ${pausada ? `<div class="aviso ouro">${ICONE.pausa} Bateria pausada pelo professor mestre. As notas ficam bloqueadas até ele retomar.</div>` : ""}
       <div class="rodadas peq">${b.notas.map((c, n) => `<div class="rodada ${n < k ? "feita" : n === k ? "atual" : ""}"><small>Rodada ${n + 1}</small><b>${COMP[c]}</b></div>`).join(`<span class="seta">→</span>`)}</div>
       <p class="mut peq"><b>${feitas}/${pres.length}</b> notas de ${COMP[b.fase]} lançadas neste grupo.</p>
@@ -87,7 +84,6 @@ function ficha(X, b, a, num, conf) {
   </article>`;
 }
 
-// Libera o botão de confirmar assim que todos os campos do grupo estiverem preenchidos.
 function checarBotao(sec) {
   const bt = sec.querySelector("[data-confirmar]");
 
@@ -121,7 +117,6 @@ function ligar(X, el) {
     bt.onclick = () => comBotao(bt, async () => {
       const sec = bt.closest(".bloco-mesa");
 
-      // salva antes o que ainda estiver digitado e espera os envios terminarem
       for (const i of $$(".nota-in:not([disabled])", sec)) {
         if (i.dataset.sujo) {
           await salvar(X, i, el);
@@ -185,7 +180,6 @@ function ligar(X, el) {
   });
 }
 
-// Vai para o próximo atleta do grupo (ou sai do campo).
 function proximo(el, inp) {
   const todos = $$(`.nota-in[data-campo="${inp.dataset.campo}"]:not([disabled])`, el);
   const i = todos.indexOf(inp);

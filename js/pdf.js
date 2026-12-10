@@ -1,20 +1,16 @@
-// Gera PDFs para baixar (lista de atletas e resultados), com jsPDF carregado só quando precisa.
-
-import { carregarScript } from "./lib.js";
+import { carregarScript, salvarPDF } from "./lib.js";
 
 const JSPDF = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
 const TABELA = "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js";
 
 const AZUL = [21, 32, 59];
 
-// Fontes padrão do PDF só têm caracteres latinos: troca o que poderia sair como símbolo estranho.
 const limpo = v => String(v ?? "").replace(/[—–]/g, "-").replace(/[“”]/g, '"').replace(/[^\x20-\x7E -ÿ]/g, "");
 
 export function nomeArquivo(txt) {
   return limpo(txt).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, " ") || "documento";
 }
 
-// secoes: [{ titulo, colunas: [..], linhas: [[..]], destaque?: (linha, col) => [r,g,b] | null }]
 export async function baixarPDF({ titulo, subtitulo = "", resumo = "", secoes, arquivo, paisagem = false }) {
   await carregarScript(JSPDF);
   await carregarScript(TABELA);
@@ -95,5 +91,5 @@ export async function baixarPDF({ titulo, subtitulo = "", resumo = "", secoes, a
     doc.text(`Página ${p} de ${paginas}`, larg - 14, doc.internal.pageSize.getHeight() - 8, { align: "right" });
   }
 
-  doc.save(`${nomeArquivo(arquivo)}.pdf`);
+  await salvarPDF(doc, `${nomeArquivo(arquivo)}.pdf`);
 }

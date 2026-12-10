@@ -1,5 +1,3 @@
-// Formulário com os dados e as regras do exame (usado ao criar e em Ajustes).
-
 import { $, $$, esc, COMP, fmtNota, lerNota } from "./lib.js";
 
 export function formExameHTML(ex = {}) {

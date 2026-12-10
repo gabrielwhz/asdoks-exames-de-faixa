@@ -1,0 +1,190 @@
+name: Gerar aplicativos
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["app/**", ".github/workflows/aplicativos.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  endereco:
+    name: Endereço do site
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.url.outputs.url }}
+    steps:
+      - id: url
+        shell: bash
+        run: |
+          url="${{ vars.SITE_URL }}"
+          if [ -z "$url" ]; then
+            dono="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+            repo="${{ github.event.repository.name }}"
+            if [ "$(echo "$repo" | tr '[:upper:]' '[:lower:]')" = "$dono.github.io" ]; then
+              url="https://$dono.github.io/"
+            else
+              url="https://$dono.github.io/$repo/"
+            fi
+          fi
+          echo "Site: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  android:
+    name: Android (APK)
+    needs: endereco
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Instalar
+        run: npm install --no-audit --no-fund
+      - name: Configurar endereço do site
+        run: node configurar.js
+        env:
+          SITE_URL: ${{ needs.endereco.outputs.url }}
+      - name: Criar projeto Android
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#15203B' --iconBackgroundColorDark '#15203B' --splashBackgroundColor '#15203B' --splashBackgroundColorDark '#15203B'
+          npx cap sync android
+      - name: Compilar APK
+        working-directory: app/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Exame-de-Faixa-Android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Exame-de-Faixa-Android.apk
+
+  ios:
+    name: iPhone (IPA)
+    needs: endereco
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        run: npm install --no-audit --no-fund
+      - name: Configurar endereço do site
+        run: node configurar.js
+        env:
+          SITE_URL: ${{ needs.endereco.outputs.url }}
+      - name: Criar projeto iOS
+        run: |
+          npx cap add ios
+          npx capacitor-assets generate --ios --iconBackgroundColor '#15203B' --iconBackgroundColorDark '#15203B' --splashBackgroundColor '#15203B' --splashBackgroundColorDark '#15203B'
+          npx cap sync ios
+      - name: Compilar IPA (sem assinatura)
+        working-directory: app/mobile/ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/Exame-de-Faixa-iPhone.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: Exame-de-Faixa-iPhone.ipa
+
+  windows:
+    name: Windows (instalador)
+    needs: endereco
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        run: npm install --no-audit --no-fund
+      - name: Configurar endereço do site
+        run: node configurar.js
+        env:
+          SITE_URL: ${{ needs.endereco.outputs.url }}
+      - name: Gerar instalador
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: app/desktop/dist/*.exe
+
+  mac:
+    name: macOS (DMG)
+    needs: endereco
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        run: npm install --no-audit --no-fund
+      - name: Configurar endereço do site
+        run: node configurar.js
+        env:
+          SITE_URL: ${{ needs.endereco.outputs.url }}
+      - name: Gerar DMG
+        run: npx electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: app/desktop/dist/*.dmg
+
+  publicar:
+    name: Publicar em Releases
+    needs: [endereco, android, ios, windows, mac]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: apps
+          merge-multiple: true
+      - name: Listar arquivos
+        run: ls -la apps
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aplicativos
+          name: Aplicativos Exame de Faixa
+          make_latest: true
+          files: apps/*
+          body: |
+            Aplicativos do Exame de Faixa. Eles abrem o site ${{ needs.endereco.outputs.url }}
+            (o mesmo do navegador), então toda atualização do site já aparece nos apps.
+
+            - **Android:** Exame-de-Faixa-Android.apk
+            - **iPhone/iPad:** Exame-de-Faixa-iPhone.ipa (instalar com Sideloadly ou AltStore)
+            - **Windows:** Exame-de-Faixa-win-x64.exe
+            - **macOS:** Exame-de-Faixa-mac-universal.dmg
+
+            Gerado em ${{ github.event.head_commit.timestamp || 'execução manual' }}.

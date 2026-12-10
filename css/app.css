@@ -1,5 +1,3 @@
-/* Exame de Faixa — estilo (celular primeiro) */
-
 :root {
   --bg: #EEF1F6;
   --card: #FFFFFF;
@@ -67,8 +65,6 @@ b { font-weight: 700; }
   outline: 3px solid var(--azul);
   outline-offset: 2px;
 }
-
-/* ---------------------------------------------------------------- estrutura */
 
 .pagina {
   max-width: 1080px;
@@ -179,7 +175,6 @@ b { font-weight: 700; }
   100% { box-shadow: 0 0 0 0 rgba(47, 208, 127, 0); }
 }
 
-/* navegação inferior (celular) / superior (computador) */
 .bnav {
   position: fixed;
   left: 0;
@@ -269,8 +264,6 @@ b { font-weight: 700; }
   .pagina.com-nav { padding-bottom: 40px; }
 }
 
-/* ---------------------------------------------------------------- blocos */
-
 .cartao {
   background: var(--card);
   border: 1px solid var(--line);
@@ -359,8 +352,6 @@ b { font-weight: 700; }
   padding: 0 6px;
 }
 
-/* ---------------------------------------------------------------- formulários */
-
 .campo {
   display: grid;
   gap: 5px;
@@ -423,8 +414,6 @@ input:disabled { background: var(--soft); color: var(--mut); }
   background: #E8ECF5;
 }
 
-.grande-chk { align-self: end; min-height: 46px; justify-content: center; }
-
 .prof-fixo {
   display: flex;
   align-items: center;
@@ -460,8 +449,6 @@ input:disabled { background: var(--soft); color: var(--mut); }
   background: var(--navy);
   color: #fff;
 }
-
-/* ---------------------------------------------------------------- botões */
 
 .btn {
   display: inline-flex;
@@ -539,8 +526,6 @@ input:disabled { background: var(--soft); color: var(--mut); }
 .ic-btn.perigo { color: var(--verm); }
 .ic-btn.claro { background: transparent; border-color: rgba(255, 255, 255, .3); color: #fff; }
 
-/* ---------------------------------------------------------------- chips e faixas */
-
 .chip {
   display: inline-flex;
   align-items: center;
@@ -584,8 +569,6 @@ input:disabled { background: var(--soft); color: var(--mut); }
   color: var(--mut);
   margin-top: 3px;
 }
-
-/* ---------------------------------------------------------------- listas */
 
 .lista {
   list-style: none;
@@ -646,8 +629,6 @@ input:disabled { background: var(--soft); color: var(--mut); }
 
 input[type="search"] { margin-bottom: 6px; }
 
-/* ---------------------------------------------------------------- login e início */
-
 .login { width: 100%; max-width: 430px; }
 
 .marca-login {
@@ -700,8 +681,6 @@ input[type="search"] { margin-bottom: 6px; }
 .regra { border-left: 5px solid var(--navy); }
 .perigo-box { border-color: #F0A8AF; }
 
-/* ---------------------------------------------------------------- baterias */
-
 .bat-card {
   display: grid;
   gap: 6px;
@@ -747,37 +726,6 @@ input[type="search"] { margin-bottom: 6px; }
   height: 4px;
   background: var(--verde);
 }
-
-.fases {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.fase {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line);
-  background: var(--soft);
-  color: var(--mut);
-  font: 700 1rem var(--body);
-}
-
-button.fase { cursor: pointer; }
-button.fase:disabled { cursor: default; }
-
-.fase.on {
-  background: #E3F4EB;
-  border-color: var(--verde);
-  color: var(--verde);
-}
-
-.fase small { font-weight: 600; opacity: .8; }
 
 .gerador { border: 2px solid var(--navy); }
 
@@ -849,8 +797,6 @@ button.fase:disabled { cursor: default; }
 .notas-mini .res.aprovado { background: #E3F4EB; color: var(--verde); }
 .notas-mini .res.reprovado { background: #FBE6E8; color: var(--verm); }
 
-/* ---------------------------------------------------------------- fichas (lançamento de notas) */
-
 .bloco-mesa { display: grid; gap: 12px; }
 
 .ficha-cab { border-top: 5px solid var(--verde); }
@@ -881,12 +827,6 @@ button.fase:disabled { cursor: default; }
 }
 
 .ficha-nome { font-size: 1.08rem; }
-
-.ficha-notas {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
 
 .nota-campo {
   position: relative;
@@ -929,11 +869,6 @@ button.fase:disabled { cursor: default; }
 .nota-campo.ok .estado { background: var(--verde); }
 .nota-campo.erro .estado { background: var(--verm); }
 
-.ficha-rodape { font-size: .88rem; }
-
-
-/* ---------------------------------------------------------------- rodízio */
-
 .rodadas {
   display: flex;
   align-items: center;
@@ -968,8 +903,6 @@ button.fase:disabled { cursor: default; }
 
 .nota-campo.unica { font-size: .85rem; }
 .nota-campo.unica .nota-in { font-size: 2.2rem; min-height: 68px; }
-
-/* ---------------------------------------------------------------- resultados */
 
 .placar {
   display: grid;
@@ -1027,8 +960,6 @@ button.fase:disabled { cursor: default; }
 .tab .n { text-align: center; white-space: nowrap; }
 .tab .fora { color: #A3ABBD; }
 .tab tbody tr:hover { background: var(--soft); }
-
-/* ---------------------------------------------------------------- janelas e avisos */
 
 .modal {
   border: 0;
@@ -1099,21 +1030,6 @@ button.fase:disabled { cursor: default; }
 .toast.erro { background: var(--verm); }
 .toast.sai { opacity: 0; transform: translateY(8px); }
 
-/* ---------------------------------------------------------------- impressão */
-
-.so-imprime { display: none; }
-
-@media print {
-  .topo, .bnav, .nao-imprime, .btn, .ic-btn, .link, .toasts, #fAtl { display: none !important; }
-  .so-imprime { display: block; margin-bottom: 10px; }
-  body { background: #fff; }
-  .pagina { padding: 0; max-width: none; }
-  .cartao { box-shadow: none; border-color: #ccc; break-inside: avoid; }
-  .tab { font-size: 11pt; }
-}
-
-/* ---------------------------------------------------------------- confirmação e ajustes */
-
 .grade-auto {
   display: grid;
   gap: 12px;
@@ -1142,8 +1058,6 @@ button.fase:disabled { cursor: default; }
   25% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
 }
-
-/* ---------------------------------------------------------------- cronômetro, mesa desativada, importação */
 
 .cron {
   display: inline-flex;
@@ -1188,8 +1102,6 @@ button.fase:disabled { cursor: default; }
 }
 
 .linha-atleta .sep { color: var(--mut); }
-
-/* ---------------------------------------------------------------- gráfico de tempos */
 
 .tempos-resumo {
   display: grid;
@@ -1251,3 +1163,5 @@ button.fase:disabled { cursor: default; }
   .barra-linha { grid-template-columns: 1fr auto; }
   .barra-rotulo { grid-column: 1 / -1; }
 }
+
+.ficha-titulo { margin-top: 6px; }

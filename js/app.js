@@ -1,5 +1,3 @@
-// Entrada do site: login, rotas, tela inicial e perfil.
-
 import { APP_NOME } from "./config.js";
 import { sb, configurado, $, esc, fmtData, quando, iniciais, toast, erroTexto, modal, comBotao, ICONE } from "./lib.js";
 import { formExameHTML, lerFormExame } from "./form-exame.js";
@@ -7,10 +5,7 @@ import { abrirExame, fecharExame } from "./exame.js";
 
 const app = $("#app");
 
-// Estado global da sessão
-export const G = { user: null, perfil: null };
-
-// ---------------------------------------------------------------- rotas
+const G = { user: null, perfil: null };
 
 async function rotear() {
   if (!configurado) {
@@ -51,14 +46,12 @@ async function carregarPerfil() {
   };
 }
 
-// ---------------------------------------------------------------- telas sem login
-
 function telaConfig() {
   app.innerHTML = `<main class="centro"><div class="cartao pilha" style="max-width:520px">
     <img src="img/logo.svg" width="56" height="56" alt="">
     <h1>Falta configurar</h1>
     <p>Abra o arquivo <b>js/config.js</b> e cole a <b>Project URL</b> e a chave <b>anon public</b> do seu projeto do Supabase.
-    O passo a passo está no LEIA-ME.</p></div></main>`;
+    O passo a passo está em docs/INSTALACAO.md.</p></div></main>`;
 }
 
 function telaLogin(modo = "entrar") {
@@ -180,8 +173,6 @@ function pedirNovaSenha() {
   });
 }
 
-// ---------------------------------------------------------------- cabeçalho
-
 export function topoHTML({ titulo = APP_NOME, voltar = null, sub = "", extra = "" } = {}) {
   return `<header class="topo">
     ${voltar ? `<a class="ic-btn claro" href="${voltar}" aria-label="Voltar">${ICONE.voltar}</a>` : `<img src="img/logo.svg" width="34" height="34" alt="">`}
@@ -243,8 +234,6 @@ function abrirPerfil() {
     }
   });
 }
-
-// ---------------------------------------------------------------- tela inicial
 
 async function telaInicio() {
   document.title = APP_NOME;
@@ -345,8 +334,6 @@ function criarExame() {
     aoAbrir: d => setTimeout(() => $("[name=nome]", d).focus(), 50)
   });
 }
-
-// ---------------------------------------------------------------- início
 
 if (configurado) {
   sb.auth.onAuthStateChange((evento, sessao) => {

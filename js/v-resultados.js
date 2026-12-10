@@ -1,5 +1,3 @@
-// Aba "Resultados": médias calculadas ao finalizar cada bateria, visíveis para todos.
-
 import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, fmtMedia, COMP, regraTexto, ICONE, fmtData, comBotao, toast } from "./lib.js";
 import { atletasDaBateria, nomeMembro, mesaDe, cronHTML } from "./exame.js";
 import { baixarPDF } from "./pdf.js";
@@ -13,7 +11,6 @@ const SIT = {
   incompleto: { t: "Notas faltando", c: "ouro" }
 };
 
-// Notas que entram na média desta bateria (as da bateria + teórica, se o exame usa).
 const compsDa = (X, b) => X.ex.componentes.filter(c => c === "teorica" || b.notas.includes(c));
 const colunasDa = b => [...b.notas, "teorica"];
 
@@ -147,7 +144,6 @@ function pdfResultados(X, fin) {
   });
 }
 
-// Fichas oficiais preenchidas de todos os atletas (respeita o filtro de professor e a busca).
 function pdfFichas(X, fin) {
   const ui = X.ui.res;
   const [a4, m4, d4] = (X.ex.data || "").split("-");

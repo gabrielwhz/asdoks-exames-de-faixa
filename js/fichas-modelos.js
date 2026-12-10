@@ -1,6 +1,3 @@
-// Modelos da ficha oficial FBKI (gerados a partir de "Fichas Exames de Faixa.xlsx").
-// Cada modelo corresponde a uma aba da planilha: técnicas de Kihon, bases e "exame para".
-
 export const MODELOS = {
   "Bra-Amar": {
     "para": "AMARELA",
@@ -257,7 +254,6 @@ export const KATA_ITENS = ["KIAI", "KIMÉ", "POSTURA", "RIKIASHI", "RIKITE", "UN
 export const KATA_ESCALA = ["PÉSSIMO - 0 a 4,9", "RUIM - 5,0 a 5,9", "REGULAR - 6,0 a 6,9", "MÉDIO - 7,0 a 7,9", "BOM - 8 a 8,9", "ÓTIMO - 9 a 9,9", "EXCELENTE - 10,0"];
 export const KUMITE_ITENS = ["ATAQUE", "DEFESA", "CONTRA ATAQUE", "DISTÂNCIA", "ZANSHI", "ESPIRITO", "TEMPO"];
 
-// Graduação atual -> modelo da ficha e faixa que o atleta vai receber.
 const PROXIMO_ESTAGIO = { "": "I", I: "II", II: "III" };
 
 export function modeloDe(graduacao) {

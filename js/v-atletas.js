@@ -1,9 +1,7 @@
-// Aba "Atletas": cadastro e lista.
-
 import { sb, $, $$, esc, norm, toast, erroTexto, confirmar, comBotao, faixaHTML, lerNota, fmtNota, ICONE, FAIXAS_BASE, estagiosDe, separarFaixa, fmtData, modal, cmpAtleta } from "./lib.js";
 import { FAIXAS } from "./config.js";
 import { baixarPDF } from "./pdf.js";
-import { bateriaDe, mesaDe, mesasDaBateria } from "./exame.js";
+import { bateriaDe, mesaDe } from "./exame.js";
 
 const podeEditar = (X, a) => X.mestre || a.created_by === X.me;
 
@@ -59,13 +57,12 @@ export function render(X, el) {
         <button type="button" class="btn alt peq" id="atlImportar">${ICONE.mais} Importar lista</button>
         <button type="button" class="btn alt peq" id="atlPdf">${ICONE.baixar} Baixar PDF</button>
       </div>
-      <input type="search" id="atlBusca" class="nao-imprime" placeholder="Buscar por nome, professor ou faixa" value="${esc(ui.busca)}" aria-label="Buscar atleta">
+      <input type="search" id="atlBusca"placeholder="Buscar por nome, professor ou faixa" value="${esc(ui.busca)}" aria-label="Buscar atleta">
       <div id="atlLista"></div>
     </section>`;
 
   const f = $("#fAtl", el);
 
-  // Verde e Roxa têm estágios (lisa, I, II, III)
   const verEstagio = () => {
     const tem = estagiosDe(f.graduacao.value).length > 0;
 
@@ -175,7 +172,7 @@ function pintarLista(X, el) {
         <div class="linha-atleta"><b>${esc(a.nome)}</b><span class="sep">-</span><span>${a.idade != null ? a.idade + " anos" : "idade ?"}</span><span class="sep">-</span>${faixaHTML(a.graduacao)}<span class="sep">-</span><span title="Nota teórica">${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "sem nota"}</span>${a.faltou ? ' <span class="chip verm">Faltou</span>' : ""}</div>
         <div class="meta"><span>Prof. ${esc(a.professor_nome || "—")}</span><span>${onde}</span></div>
       </div>
-      ${podeEditar(X, a) ? `<div class="acoes nao-imprime">
+      ${podeEditar(X, a) ? `<div class="acoes">
         <button type="button" class="ic-btn" data-edit="${a.id}" aria-label="Editar ${esc(a.nome)}">${ICONE.editar}</button>
         <button type="button" class="ic-btn perigo" data-del="${a.id}" aria-label="Remover ${esc(a.nome)}">${ICONE.lixo}</button></div>` : ""}
     </li>`;
@@ -306,9 +303,6 @@ function pdfAtletas(X) {
   });
 }
 
-// ================================================================ importar lista
-
-// "verde 2", "Verde II", "faixa roxa lisa" -> nome exato da lista de faixas (ou "")
 function acharFaixa(txt) {
   let t = norm(txt).replace(/^faixa\s+/, "").replace(/\s+lisa$/, "").replace(/[º°ª]/g, "");
 
@@ -319,7 +313,6 @@ function acharFaixa(txt) {
   return f ? f.nome : "";
 }
 
-// Uma linha: "João Davi Ferreira Macedo - 6 anos - Laranja" (aceita também colunas do Excel, ";" ou "|")
 function analisarLinha(linha) {
   const limpa = linha.replace(/^\s*\d+\s*[.)]\s+/, "").trim();
   let partes = limpa.split(/\t|;|\s+[-–—|]\s+|\s*\|\s*/).map(t => t.trim()).filter(Boolean);
@@ -331,7 +324,6 @@ function analisarLinha(linha) {
   const r = { nome: "", idade: null, graduacao: "", teorica: null, professor: "", erros: [] };
   const sobras = [];
 
-  // "Branca 8,5" (faixa e nota sem traço entre elas) vira duas partes
   partes = partes.flatMap(p => {
     const m = /^(.*\S)\s+(\d{1,2}(?:[.,]\d{1,2})?)$/.exec(p);
 

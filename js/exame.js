@@ -1,5 +1,3 @@
-// Tela do exame: carrega os dados, mantém tudo sincronizado em tempo real e troca as abas.
-
 import { sb, $, $$, esc, toast, erroTexto, ICONE, fmtData, cmpNome, cmpAtleta } from "./lib.js";
 import { topoHTML, ligarTopo } from "./app.js";
 import * as vFichas from "./v-fichas.js";
@@ -93,9 +91,6 @@ export async function abrirExame(root, G, id, aba, sub) {
   conectar();
 }
 
-// ---------------------------------------------------------------- dados
-
-// As recargas rodam uma de cada vez, em ordem: assim uma resposta antiga nunca sobrescreve uma nova.
 function recarregar() {
   const alvo = X;
 
@@ -167,8 +162,6 @@ async function carregar(alvo) {
   return true;
 }
 
-// ---------------------------------------------------------------- tempo real
-
 function conectar() {
   const alvo = X;
   const agendar = () => {
@@ -208,7 +201,6 @@ function conectar() {
 
   alvo.canal = canal;
 
-  // rede de segurança: recarrega de tempos em tempos e ao voltar para o app
   alvo.timer = setInterval(() => {
     if (!document.hidden) {
       agendar();
@@ -224,7 +216,6 @@ function conectar() {
   document.addEventListener("visibilitychange", alvo.aoVoltar);
 }
 
-// Avisa os outros aparelhos que algo mudou (cobre exclusões, que o banco não transmite com filtro).
 function avisar() {
   if (X && X.canal) {
     X.canal.send({ type: "broadcast", event: "sync", payload: {} });
@@ -247,26 +238,19 @@ function setAoVivo(on) {
   }
 }
 
-// ---------------------------------------------------------------- consultas úteis (usadas pelas abas)
-
 export function minhasMesasAtivas(x = X) {
   return x.mesas.filter(m => m.ativa !== false && m.examinador_id === x.me && ["em_andamento", "pausada"].includes(bateriaDe(m.bateria_id, x)?.status));
 }
 
 export const bateriaDe = (id, x = X) => x.baterias.find(b => b.id === id);
 export const mesaDe = (id, x = X) => x.mesas.find(m => m.id === id);
-export const atletaDe = (id, x = X) => x.atletas.find(a => a.id === id);
 export const mesasDaBateria = (bid, x = X) => x.mesas.filter(m => m.bateria_id === bid)
   .sort((a, b) => a.numero - b.numero || String(a.created_at).localeCompare(String(b.created_at)));
 
-// Só as mesas ativas entram no rodízio (ordem crescente: 1 → 2 → 3 → … → volta para a 1).
 export const mesasAtivas = (bid, x = X) => mesasDaBateria(bid, x).filter(m => m.ativa !== false);
 
-// Grupo = atletas que começam juntos numa mesa (mesa_id é a mesa do Kihon). O número do grupo é o da mesa.
 export const atletasDoGrupo = (mid, x = X) => x.atletas.filter(a => a.mesa_id === mid).sort(cmpAtleta);
-export const atletasDaMesa = atletasDoGrupo;
 
-// Mesa em que um grupo está numa fase: anda uma mesa a cada giro (mesmo cálculo do banco).
 export function mesaNaFase(mesaGrupo, fase, x = X) {
   const m = mesaDe(mesaGrupo, x);
 
@@ -286,7 +270,6 @@ export function mesaNaFase(mesaGrupo, fase, x = X) {
   return ms[(i + rot) % ms.length];
 }
 
-// Qual grupo (mesa de origem) está numa mesa durante uma fase.
 export function grupoNaMesa(mesaId, fase, x = X) {
   const m = mesaDe(mesaId, x);
 
@@ -307,7 +290,6 @@ export function grupoNaMesa(mesaId, fase, x = X) {
   return ms[((i - rot) % n + n) % n];
 }
 
-// Atletas que estão numa mesa agora (grupo da fase atual).
 export function atletasNaMesaAgora(mesaId, x = X) {
   const m = mesaDe(mesaId, x);
   const b = m && bateriaDe(m.bateria_id, x);
@@ -318,16 +300,10 @@ export function atletasNaMesaAgora(mesaId, x = X) {
 
 export const confirmado = (mesaId, fase, x = X) => x.confirmacoes.some(c => c.mesa_id === mesaId && c.fase === fase);
 
-// Mesas que ainda precisam confirmar a fase atual (mesmo critério do banco: mesa com atleta presente).
 export function pendentes(b, x = X) {
   return mesasAtivas(b.id, x).filter(m => atletasNaMesaAgora(m.id, x).some(a => !a.faltou) && !confirmado(m.id, b.fase, x));
 }
 
-export function mesaAtual(a, x = X) {
-  const b = bateriaDe(a.bateria_id, x);
-
-  return b && a.mesa_id ? mesaNaFase(a.mesa_id, b.fase, x) : null;
-}
 export const atletasDaBateria = (bid, x = X) => x.atletas.filter(a => a.bateria_id === bid);
 
 export function nomeMembro(uid, x = X) {
@@ -340,7 +316,7 @@ export function nomeMembro(uid, x = X) {
   return m ? (m.nome || m.email) : "Professor removido";
 }
 
-export const STATUS = {
+const STATUS = {
   preparando: { t: "Aguardando início", c: "" },
   em_andamento: { t: "Em andamento", c: "verde" },
   pausada: { t: "Pausada", c: "ouro" },
@@ -348,8 +324,6 @@ export const STATUS = {
 };
 
 export const statusHTML = s => `<span class="chip ${STATUS[s]?.c || ""}">${STATUS[s]?.t || s}</span>`;
-
-// ---------------------------------------------------------------- desenho da tela
 
 const abasDe = x => x.mestre ? ABAS : ABAS.filter(a => a.k !== "baterias");
 
@@ -389,7 +363,6 @@ function render(trocouAba = false) {
 
   const el = $("#conteudo", X.root);
 
-  // Guarda o que a pessoa está digitando para não perder com as atualizações ao vivo.
   const guardados = {};
 
   if (!trocouAba) {
@@ -446,8 +419,6 @@ function render(trocouAba = false) {
   }
 }
 
-// ---------------------------------------------------------------- cronômetro das baterias
-
 export function duracao(b, agora = Date.now()) {
   if (!b.iniciada_em) {
     return null;
@@ -461,7 +432,6 @@ export function duracao(b, agora = Date.now()) {
   return h ? `${h}:${dd(m)}:${dd(seg)}` : `${dd(m)}:${dd(seg)}`;
 }
 
-// <span data-cron="id da bateria"> mostra o tempo da bateria e anda sozinho a cada segundo.
 export const cronHTML = b => b.iniciada_em
   ? `<span class="cron ${b.finalizada_em ? "parado" : ""}" data-cron="${b.id}" title="${b.finalizada_em ? "Duração da bateria" : "Tempo desde o início"}">⏱ ${duracao(b)}</span>`
   : "";
@@ -480,7 +450,6 @@ setInterval(() => {
   });
 }, 1000);
 
-// Marca campos como "sujos" (digitados e ainda não salvos).
 document.addEventListener("input", e => {
   if (e.target.dataset && e.target.dataset.k) {
     e.target.dataset.sujo = "1";

@@ -1,5 +1,3 @@
-// Gráfico de barras com o tempo gasto em cada bateria (já iniciada).
-
 import { esc } from "./lib.js";
 import { duracao } from "./exame.js";
 

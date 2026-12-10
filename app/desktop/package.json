@@ -1,0 +1,71 @@
+{
+  "name": "exame-de-faixa",
+  "productName": "Exame de Faixa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "App de computador do Exame de Faixa: abre o site publicado, igual ao navegador.",
+  "author": "Exame de Faixa",
+  "main": "main.js",
+  "scripts": {
+    "iniciar": "electron .",
+    "windows": "electron-builder --win --publish never",
+    "mac": "electron-builder --mac --publish never",
+    "linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "br.com.examedefaixa.app",
+    "productName": "Exame de Faixa",
+    "artifactName": "Exame-de-Faixa-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "offline.html",
+      "site.json",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Exame de Faixa"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.sports",
+      "identity": "-"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Utility"
+    }
+  }
+}

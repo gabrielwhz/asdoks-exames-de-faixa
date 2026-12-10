@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+app/mobile/android/
+app/mobile/ios/
+app/mobile/capacitor.config.json
+app/mobile/www/site.js
+app/mobile/www/assets/
+app/mobile/www/manifest.webmanifest
+
+app/desktop/dist/
+app/desktop/site.json

@@ -1,5 +1,3 @@
-// Utilitários compartilhados: Supabase, interface, notas e faixas.
-
 import { SUPABASE_URL, SUPABASE_ANON_KEY, FAIXAS } from "./config.js";
 
 export const configurado = /^https:\/\/.+/.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 20;
@@ -9,8 +7,6 @@ export const sb = configurado
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   })
   : null;
-
-// ---------------------------------------------------------------- DOM
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -56,8 +52,6 @@ export function quando(iso) {
   return new Date(iso).toLocaleDateString("pt-BR");
 }
 
-// ---------------------------------------------------------------- ícones
-
 const svg = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 export const ICONE = {
@@ -72,16 +66,12 @@ export const ICONE = {
   cadeado: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   mais: svg('<path d="M12 5v14M5 12h14"/>'),
   baixar: svg('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
-  imprimir: svg('<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>'),
   play: svg('<path d="M7 4l13 8-13 8z"/>'),
   pausa: svg('<path d="M8 4v16M16 4v16"/>'),
   check: svg('<path d="M5 12l5 5L20 7"/>'),
   setas: svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>'),
-  sair: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'),
-  usuario: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>')
+  sair: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')
 };
-
-// ---------------------------------------------------------------- faixas
 
 export function faixaIdx(g) {
   const i = FAIXAS.findIndex(f => norm(f.nome) === norm(g));
@@ -99,7 +89,6 @@ export function faixaHTML(g) {
   return `<span class="faixa"><i style="background:${f ? f.cor : "#AAB2C2"}"></i>${esc(g)}</span>`;
 }
 
-// "Verde II" -> { base: "Verde", estagio: "II" }
 const ESTAGIO = /^(.*?)\s+(I{1,3})$/;
 
 export function separarFaixa(g) {
@@ -108,24 +97,18 @@ export function separarFaixa(g) {
   return m ? { base: m[1], estagio: m[2] } : { base: String(g || "").trim(), estagio: "" };
 }
 
-// Faixas do cadastro (sem estágio) e quais delas têm estágios.
 export const FAIXAS_BASE = FAIXAS.map(f => f.nome).filter(n => !ESTAGIO.test(n));
 export const estagiosDe = base => FAIXAS.map(f => separarFaixa(f.nome)).filter(x => x.base === base && x.estagio).map(x => x.estagio);
 
-// Ordem padrão de todas as listas: graduação, depois idade (mais novo primeiro), depois nome.
 const idadeOrd = a => (a.idade == null || a.idade === "" ? 999 : Number(a.idade));
 
 export const cmpAtleta = (a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao)
   || idadeOrd(a) - idadeOrd(b) || cmpNome(a.nome, b.nome);
-export const ordenarAtletas = lista => [...lista].sort(cmpAtleta);
-
-// ---------------------------------------------------------------- notas
 
 export const COMP = { kihon: "Kihon", kata: "Katá", kumite: "Kumitê", teorica: "Teórica" };
 export const FASES = ["kihon", "kata", "kumite"];
 
-// Campos de nota (classe "so-nota"): aceitam só números e uma vírgula, de 0 a 10, até 2 casas.
-export function limparNota(txt) {
+function limparNota(txt) {
   let t = String(txt ?? "").replace(/\./g, ",").replace(/[^0-9,]/g, "");
   const i = t.indexOf(",");
 
@@ -174,7 +157,6 @@ document.addEventListener("input", e => {
   }
 }, true);
 
-// "8,5" -> 8.5 | "" -> null | inválido -> NaN
 export function lerNota(txt) {
   const t = String(txt ?? "").trim().replace(",", ".");
 
@@ -191,31 +173,12 @@ export function fmtNota(n) {
   return n == null || n === "" || isNaN(n) ? "" : String(Number(Number(n).toFixed(2))).replace(".", ",");
 }
 
-// Mesmo cálculo do banco de dados (para mostrar a prévia na tela).
-// Média escrita com as casas decimais do exame (ex.: 1 casa -> "7,8"; 2 casas -> "7,75").
 export function fmtMedia(v, ex) {
   if (v == null || v === "" || isNaN(v)) {
     return "";
   }
 
   return Number(v).toFixed(ex?.casas_decimais ?? 2).replace(".", ",");
-}
-
-export function calcularMedia(valores, componentes, minima, casas = 2, arred = "cima") {
-  const usadas = componentes.filter(c => COMP[c]);
-  const faltam = usadas.filter(c => valores[c] == null || valores[c] === "");
-
-  if (!usadas.length || faltam.length) {
-    return { media: null, aprovado: null, faltam };
-  }
-
-  const soma = usadas.reduce((s, c) => s + Number(valores[c]), 0);
-  // mesmo arredondamento do banco: casas decimais do exame, para cima ou normal
-  const f = 10 ** casas;
-  const bruto = Math.round(soma * f * 1e6 / usadas.length) / 1e6;
-  const media = (arred === "cima" ? Math.ceil(bruto) : Math.round(bruto)) / f;
-
-  return { media, aprovado: media >= Number(minima), faltam: [] };
 }
 
 export function regraTexto(ex) {
@@ -226,8 +189,6 @@ export function regraTexto(ex) {
 
   return `Média = (${ex.componentes.map(c => COMP[c]).join(" + ")}) ÷ ${n}, com ${casas} casa${casas > 1 ? "s" : ""} decimal${casas > 1 ? "is" : ""} (${arred}) · aprovado com ${fmtNota(ex.media_minima)} ou mais`;
 }
-
-// ---------------------------------------------------------------- scripts sob demanda
 
 const scripts = {};
 
@@ -249,7 +210,28 @@ export function carregarScript(url) {
   return scripts[url];
 }
 
-// Confere a senha da conta do mestre antes de uma ação perigosa.
+const noApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+export async function salvarPDF(doc, nome) {
+  const P = noApp() && window.Capacitor.Plugins;
+
+  if (!P || !P.Filesystem || !P.Share) {
+    doc.save(nome);
+    return;
+  }
+
+  const dados = doc.output("datauristring").split(",")[1];
+  const { uri } = await P.Filesystem.writeFile({ path: nome, data: dados, directory: "CACHE" });
+
+  try {
+    await P.Share.share({ title: nome, url: uri, dialogTitle: "Salvar ou enviar o PDF" });
+  } catch (e) {
+    if (!/cancel/i.test(String(e?.message || e))) {
+      throw e;
+    }
+  }
+}
+
 export function pedirSenha({ titulo, texto, ok = "Confirmar", email }) {
   return new Promise(res => {
     let liberado = false;
@@ -288,8 +270,6 @@ export function pedirSenha({ titulo, texto, ok = "Confirmar", email }) {
     d.addEventListener("close", () => res(liberado));
   });
 }
-
-// ---------------------------------------------------------------- avisos
 
 let toastBox;
 
@@ -343,7 +323,7 @@ export function erroTexto(e) {
   }
 
   if (/relation .* does not exist|Could not find the (table|function)/i.test(m)) {
-    return "O banco de dados ainda não foi configurado (rode o schema.sql no Supabase).";
+    return "O banco de dados ainda não foi configurado (rode database/schema.sql no Supabase).";
   }
 
   if (/JWT|session/i.test(m)) {
@@ -352,8 +332,6 @@ export function erroTexto(e) {
 
   return m || "Algo deu errado.";
 }
-
-// ---------------------------------------------------------------- janelas
 
 export function modal({ titulo, corpo, acoes = [], largo = false, aoAbrir }) {
   const d = document.createElement("dialog");
