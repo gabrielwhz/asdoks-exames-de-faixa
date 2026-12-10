@@ -1,21 +1,26 @@
-MIT License
+Exame de Faixa
+Copyright (c) 2026 Gabriel Araújo. Todos os direitos reservados.
 
-Copyright (c) 2026 Gabriel (gabrielwhz)
+O Exame de Faixa, incluindo o site, os aplicativos, o código-fonte, o nome,
+a logo e o visual, é de propriedade de Gabriel Araújo.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+É permitido usar o serviço disponível em https://gabrielwhz.github.io/asdoks-exames-de-faixa/
+e os aplicativos distribuídos oficialmente, para organizar exames de faixa.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Sem autorização prévia e por escrito do autor, não é permitido:
+  - copiar, modificar, publicar ou distribuir o código-fonte, no todo ou em parte;
+  - criar outro produto ou serviço a partir deste código;
+  - vender, sublicenciar ou disponibilizar o software a terceiros;
+  - usar o nome "Exame de Faixa" ou a logo em outros produtos.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+O fato de o código estar visível neste repositório não concede nenhuma dessas permissões.
+
+As fichas de avaliação reproduzem os modelos da Federação Baiana de Karatê Interestilos
+(FBKI), cujo nome e marca pertencem à federação.
+
+O software é fornecido "como está", sem garantias de qualquer tipo. O autor não se
+responsabiliza por danos ou perdas decorrentes do uso.
+
+Componentes de terceiros mantêm as próprias licenças: Supabase JS (MIT), jsPDF (MIT),
+jsPDF-AutoTable (MIT), Capacitor (MIT), Electron (MIT), Chromium (licenças incluídas
+nos aplicativos) e a fonte Barlow (SIL Open Font License 1.1).

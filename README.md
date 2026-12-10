@@ -1,119 +1,299 @@
-<div align="center">
+<p align="center">
+  <img src="img/readme/banner.png" alt="Exame de Faixa — exames de graduação de karatê ao vivo" width="100%">
+</p>
 
-<img src="img/logo.svg" width="96" height="96" alt="Exame de Faixa">
+<h3 align="center">Do cadastro dos alunos à ficha da federação preenchida, num só lugar.</h3>
 
-# Exame de Faixa
+<p align="center">
+  <a href="https://gabrielwhz.github.io/asdoks-exames-de-faixa/"><img alt="Acessar o Exame de Faixa" src="https://img.shields.io/badge/ACESSAR_O_EXAME_DE_FAIXA-D12A3A?style=for-the-badge&logoColor=white"></a>
+  &nbsp;
+  <a href="#aplicativos"><img alt="Baixar os aplicativos" src="https://img.shields.io/badge/BAIXAR_OS_APLICATIVOS-2357C9?style=for-the-badge&logoColor=white"></a>
+</p>
 
-**Sistema para exames de graduação de karatê em tempo real.**
-Vários professores conectados no mesmo exame, fichas virtuais, rodízio entre mesas, médias automáticas e emissão das fichas oficiais da federação.
-
-[Instalação](docs/INSTALACAO.md) · [Uso no dia do exame](docs/USO.md) · [Aplicativos](docs/APLICATIVOS.md)
-
-</div>
+<p align="center">
+  <img alt="Ao vivo" src="https://img.shields.io/badge/notas_ao_vivo-15203B?style=flat-square">
+  <img alt="Funciona no celular" src="https://img.shields.io/badge/funciona_no_celular-15203B?style=flat-square">
+  <img alt="Android, iPhone, Windows e Mac" src="https://img.shields.io/badge/android_·_iphone_·_windows_·_mac-15203B?style=flat-square">
+  <img alt="Fichas FBKI em PDF" src="https://img.shields.io/badge/fichas_FBKI_em_PDF-15203B?style=flat-square">
+</p>
 
 ---
 
-## Visão geral
+## 🥋 O que é o Exame de Faixa
 
-O professor mestre cria o exame, convida outros professores e cada um cadastra os próprios alunos. No dia do exame, os atletas são divididos em baterias e grupos, os grupos giram entre as mesas de avaliação e cada avaliador lança as notas pelo celular. Tudo aparece ao vivo para todos os professores e, ao final, o sistema calcula as médias e gera os resultados e as fichas oficiais preenchidas em PDF.
+O **Exame de Faixa** é um sistema para conduzir exames de graduação de karatê com vários professores ao mesmo tempo.
 
-| Baterias (mestre) | Fichas (avaliador) |
-| --- | --- |
-| ![Controle da bateria](docs/imagens/bateria.png) | ![Ficha virtual no celular](docs/imagens/fichas.png) |
+O professor mestre cria o exame e convida os outros professores, e cada um cadastra os próprios alunos. No dia do exame, os atletas são divididos em baterias e grupos, os grupos giram entre as mesas de avaliação e cada avaliador lança as notas pelo celular, numa ficha virtual. Tudo aparece na hora para todos. Ao final, o sistema calcula as médias, mostra quem foi aprovado e gera a **ficha oficial da federação preenchida** de cada atleta.
 
-| Atletas | Resultados |
-| --- | --- |
-| ![Lista de atletas](docs/imagens/atletas.png) | ![Resultados e tempo das baterias](docs/imagens/resultados.png) |
+Funciona no navegador do computador, do tablet e do celular, e também como aplicativo para Android, iPhone, Windows e Mac.
 
-## Funcionalidades
+<p align="center">
+  <img src="img/readme/tela-bateria.png" alt="Controle de uma bateria em andamento" width="90%">
+</p>
 
-**Exame e equipe**
-- Exames com professor mestre e professores convidados por e-mail.
-- Regra da média configurável: notas que entram (Kihon, Katá, Kumitê e prova teórica), média mínima, casas decimais e arredondamento.
+## 📑 Neste manual
 
-**Atletas**
-- Cadastro com graduação e estágios (Verde e Roxa I, II, III), idade, nota teórica e professor.
-- Importação de listas coladas do WhatsApp, Word ou Excel, com conferência antes de importar.
-- Ordenação padrão por graduação, idade e nome. Lista exportável em PDF.
+- [Primeiros passos](#primeiros-passos)
+- [Guia do professor mestre](#mestre)
+- [Guia do professor](#professor)
+- [Guia do avaliador](#avaliador)
+- [Resultados e fichas](#resultados)
+- [Aplicativos](#aplicativos)
+- [Dicas para o dia do exame](#dicas)
+- [Perguntas frequentes](#faq)
+- [Suporte](#suporte)
+- [Créditos](#creditos)
 
-**Baterias e rodízio**
-- Geração automática por graduações escolhidas, limite de atletas e avaliadores disponíveis.
-- Notas avaliadas por bateria (ex.: faixa branca sem Kumitê).
-- Rodízio crescente entre mesas fixas (1 → 2 → 3 → … → 1), com tabela do rodízio.
-- Pausar, voltar rodada, trocar atleta de grupo, marcar falta, trocar avaliador, desativar mesa.
-- Reiniciar e apagar bateria protegidos pela senha do mestre.
-- Cronômetro por bateria e gráfico com o tempo de cada uma.
+<a id="primeiros-passos"></a>
 
-**Fichas virtuais**
-- Cada avaliador vê apenas o grupo da sua mesa e apenas a nota da rodada atual.
-- Campo de nota restrito a números de 0 a 10.
-- Confirmação obrigatória de cada mesa antes de girar ou finalizar.
+## 🚀 Primeiros passos
 
-**Resultados**
-- Médias calculadas no banco ao finalizar a bateria e recalculadas automaticamente após correções.
-- Resultados visíveis para todos, com filtros e exportação em PDF.
-- Fichas oficiais da FBKI preenchidas (notas, avaliadores, média, "exame para" e aprovação), geradas a partir dos modelos da federação.
+1. Acesse **[o Exame de Faixa](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** e toque em **Criar conta**.
+2. Preencha seu nome, e-mail e senha. O nome é o que aparece como professor nos cadastros.
+3. Pronto: você já entra na tela dos seus exames.
 
-**Plataformas**
-- Site responsivo, instalável na tela inicial do celular.
-- Aplicativos para Android (APK), iPhone (IPA), Windows e macOS gerados automaticamente pelo GitHub Actions.
+> Professor mestre e professores convidados usam o **mesmo tipo de conta**. Quem cria o exame é o mestre dele; quem foi convidado é professor.
 
-## Tecnologias
+<a id="mestre"></a>
 
-| Camada | Tecnologia |
-| --- | --- |
-| Interface | HTML, CSS e JavaScript (módulos ES), sem etapa de build |
-| Banco, login e tempo real | [Supabase](https://supabase.com) (PostgreSQL, Auth, Realtime, RLS) |
-| Hospedagem | GitHub Pages |
-| PDFs | [jsPDF](https://github.com/parallax/jsPDF) e jsPDF-AutoTable |
-| Celular | [Capacitor](https://capacitorjs.com) |
-| Computador | [Electron](https://www.electronjs.org) e electron-builder |
+## 🏆 Guia do professor mestre
 
-## Estrutura
+### 1. Criar o exame
+
+Na tela inicial, toque em **Criar exame** e preencha:
+
+| Campo | Exemplo |
+|---|---|
+| Nome | Exame de Faixa — Dezembro 2026 |
+| Data e local | 12/12/2026 · CT Cruz |
+| Notas da média | Kihon, Katá, Kumitê e Prova teórica |
+| Média mínima | 7 |
+| Casas decimais | 1 casa (ex.: 7,8) ou 2 casas (ex.: 7,75) |
+| Arredondamento | Sempre para cima (7,25 → 7,3) ou normal |
+
+A aprovação é decidida pela média já arredondada. Se a regra mudar depois, os resultados já emitidos são recalculados sozinhos.
+
+### 2. Convidar os professores
+
+Na aba **Exame**, digite o e-mail da conta do professor e toque em **Convidar**. O convite aparece na tela inicial dele. Dá para cancelar convites e remover professores a qualquer momento; os atletas cadastrados por eles continuam no exame.
+
+### 3. Acompanhar os atletas
+
+A aba **Atletas** mostra todos os inscritos no formato **Nome - Idade - Faixa - Nota teórica**, sempre em ordem de **graduação, idade e nome**. Use a busca para achar por nome, professor ou faixa, e **Baixar PDF** para gerar a lista.
+
+<p align="center">
+  <img src="img/readme/tela-atletas.png" alt="Cadastro e lista de atletas" width="90%">
+</p>
+
+### 4. Montar as baterias
+
+Na aba **Baterias**, toque em **Gerar baterias**:
+
+1. Marque as **graduações** que entram na bateria. Dá para juntar mais de uma.
+2. Marque as **notas avaliadas**. Exemplo: faixa branca sem Kumitê.
+3. Informe o **máximo de atletas** da bateria. Se os atletas marcados passarem do limite, o sistema cria mais de uma bateria, com tamanhos equilibrados.
+4. Marque os **avaliadores**. Cada um fica numa mesa fixa.
+
+Os grupos são calculados sozinhos: atletas ÷ avaliadores. Por exemplo, 50 atletas e 10 avaliadores formam 10 grupos de 5. Confira a **prévia**, crie e repita para as outras graduações.
+
+### 5. Conduzir a bateria
+
+Toque em **Iniciar**. Cada grupo começa na mesa de mesmo número e o **cronômetro** dispara.
+
+- Na primeira rodada, todos os grupos fazem **Kihon** ao mesmo tempo, cada um na sua mesa.
+- Quando todas as mesas confirmarem as notas, toque em **Girar grupos**. Todos os grupos andam para a próxima mesa, em ordem crescente (1 → 2 → 3 → 4 → 1), e fazem **Katá** com outro avaliador. Depois, **Kumitê**.
+- A tabela **Rodízio** mostra em qual mesa e com qual avaliador cada grupo fica em cada rodada.
+- Na última rodada aparece **Finalizar bateria**. As médias são calculadas na hora.
+
+> 🔒 O sistema só deixa **girar ou finalizar** quando todas as mesas confirmaram as notas da rodada. Assim nenhuma nota fica para trás.
+
+Durante a bateria, você também pode:
+
+| Ação | O que faz |
+|---|---|
+| **Pausar / Retomar** | Bloqueia e libera o lançamento de notas. |
+| **Voltar rodada** | Devolve os grupos para a mesa anterior. |
+| **Tocar num atleta** | Troca de grupo, marca falta e corrige qualquer nota. Mostra quem deu cada nota. |
+| **Avaliador da mesa** | Troca quem avalia aquela mesa. |
+| **Desativar mesa** | Tira a mesa do rodízio e divide os atletas dela entre os outros grupos. |
+| **Confirmar pela mesa** | Confirma as notas de uma mesa quando o aparelho do avaliador falhar. |
+| **Reiniciar bateria** | Zera notas, confirmações, faltas, resultados e cronômetro. Os atletas continuam nos grupos. Pede a sua senha. |
+| **Apagar bateria** | Devolve os atletas para "Sem bateria". Pede a sua senha. |
+
+### 6. Editar ou excluir o exame
+
+Na aba **Exame**, você muda o nome, a data, o local e a regra da média. Lá também fica a opção de **excluir o exame**, que apaga tudo o que há nele e não pode ser desfeita.
+
+<a id="professor"></a>
+
+## 👨‍🏫 Guia do professor
+
+1. **Aceite o convite** na tela inicial.
+2. **Cadastre os alunos** na aba **Atletas**: nome completo, idade, graduação, nota da prova teórica e professor. A graduação é escolhida numa lista; Verde e Roxa pedem também o estágio (lisa, I, II ou III). O professor já vem com o seu nome, com a opção de **alterar**.
+3. **Cadastre vários de uma vez** com **Importar lista**: cole uma linha por aluno, do jeito que costuma vir no WhatsApp, no Word ou no Excel.
 
 ```
-.
-├── index.html               Página única do site
-├── manifest.webmanifest     Instalação como app (PWA)
-├── css/app.css              Estilos
-├── js/
-│   ├── config.js            Supabase, nome do app e faixas
-│   ├── app.js               Login, rotas e tela inicial
-│   ├── exame.js             Estado do exame, tempo real e rodízio
-│   ├── v-fichas.js          Aba Fichas (avaliadores)
-│   ├── v-baterias.js        Aba Baterias (mestre)
-│   ├── v-atletas.js         Aba Atletas e importação de listas
-│   ├── v-resultados.js      Aba Resultados
-│   ├── v-exame.js           Aba Exame: equipe, convites e ajustes
-│   ├── form-exame.js        Formulário de dados e regras do exame
-│   ├── grafico-tempos.js    Gráfico de tempo das baterias
-│   ├── pdf.js               PDFs de listas e resultados
-│   ├── fichas-pdf.js        Fichas oficiais preenchidas
-│   ├── fichas-modelos.js    Modelos das fichas da federação
-│   └── lib.js               Utilidades, ícones, notas e janelas
-├── img/                     Logos e ícones
-├── database/schema.sql      Banco completo: tabelas, regras de acesso e funções
-├── app/
-│   ├── mobile/              Projeto Capacitor (Android e iPhone)
-│   └── desktop/             Projeto Electron (Windows e macOS)
-├── docs/                    Instalação, uso e aplicativos
-└── .github/workflows/       Geração automática dos aplicativos
+João Davi Ferreira Macedo - 6 anos - Laranja - 8,5
+Ayala Passos Lima - 11 anos - Branca - 9
 ```
 
-## Como começar
+   Antes de importar, o sistema mostra o que entendeu e marca em vermelho o que precisa de correção.
 
-1. Crie um projeto no Supabase e rode [`database/schema.sql`](database/schema.sql).
-2. Preencha a URL e a chave pública do Supabase em [`js/config.js`](js/config.js).
-3. Publique o repositório no GitHub Pages.
+4. **Edite quando precisar:** use ✏️ para corrigir um cadastro e 🗑️ para remover. Cada professor edita os próprios alunos; todos veem a lista completa do exame.
 
-O passo a passo completo está em [docs/INSTALACAO.md](docs/INSTALACAO.md).
+<a id="avaliador"></a>
 
-## Segurança
+## 📝 Guia do avaliador
 
-- Todas as tabelas usam Row Level Security: cada professor só acessa os exames de que participa.
-- Lançamento de notas, confirmações, rodízio e cálculo de médias são validados no banco, não apenas na interface.
-- Ações destrutivas (apagar ou reiniciar bateria) exigem a senha do professor mestre.
+Quem o mestre colocar como avaliador de uma mesa usa a aba **Fichas** durante a bateria.
 
-## Licença
+1. Assim que a bateria começa, aparece o **grupo que está na sua mesa** e o campo da nota da rodada atual (Kihon, Katá ou Kumitê). As outras notas ficam travadas.
+2. Digite a nota e passe para o próximo atleta. O campo aceita só números de 0 a 10, com vírgula. A nota é salva e aparece para todos na hora.
+3. Com todas preenchidas, toque em **Confirmar notas**. Os campos travam.
+4. Errou? Toque em **Corrigir** antes de o mestre girar os grupos.
+5. Quando o mestre girar, a ficha troca sozinha para o próximo grupo e a próxima nota.
 
-Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
+<p align="center">
+  <img src="img/readme/tela-celular.png" alt="Ficha virtual no celular" width="34%"><br>
+  <sub>A ficha virtual no celular do avaliador.</sub>
+</p>
+
+<a id="resultados"></a>
+
+## 📊 Resultados e fichas
+
+A aba **Resultados** fica disponível para todos os professores do exame.
+
+- **Placar geral:** aprovados, reprovados, faltas e notas faltando.
+- **Tabela por bateria:** notas de cada atleta, média e situação, com filtro por professor e busca por nome.
+- **Tempo das baterias:** gráfico com o tempo de cada bateria, o total e a média.
+- **Baixar PDF:** o resultado completo do exame.
+- **Baixar fichas preenchidas:** quando todas as baterias forem finalizadas, gera a **ficha oficial da FBKI** de cada atleta, no modelo da graduação dele, com as notas, os avaliadores, a média, a faixa do "exame para" e o aprovado ou reprovado marcados. Com um professor escolhido no filtro, saem só as fichas dos alunos dele.
+
+<p align="center">
+  <img src="img/readme/tela-resultados.png" alt="Resultados e tempo das baterias" width="90%">
+</p>
+
+<p align="center">
+  <img src="img/readme/ficha-pdf.png" alt="Ficha da federação preenchida em PDF" width="80%"><br>
+  <sub>Ficha da federação preenchida automaticamente, pronta para imprimir.</sub>
+</p>
+
+<a id="aplicativos"></a>
+
+## 📱 Aplicativos
+
+Os aplicativos funcionam exatamente como o site, com a mesma conta e tudo ao vivo. Quando o sistema é atualizado, eles já abrem com a novidade.
+
+| Aparelho | Download |
+|---|---|
+| 🤖 **Android** | **[Baixar para Android](https://github.com/gabrielwhz/asdoks-exames-de-faixa/releases/latest/download/Exame-de-Faixa-Android.apk)** |
+| 🪟 **Windows** | **[Baixar para Windows](https://github.com/gabrielwhz/asdoks-exames-de-faixa/releases/latest/download/Exame-de-Faixa-win-x64.exe)** |
+| 🍎 **Mac** | **[Baixar para Mac](https://github.com/gabrielwhz/asdoks-exames-de-faixa/releases/latest/download/Exame-de-Faixa-mac-universal.dmg)** |
+| 📱 **iPhone e iPad** | Pelo Safari, veja abaixo |
+
+**Android:** baixe o arquivo pelo celular e toque nele. Se pedir, permita **instalar apps desconhecidos**. Se o Play Protect avisar, toque em **Mais detalhes → Instalar mesmo assim**.
+
+**Windows:** abra o instalador. Se aparecer *"O Windows protegeu o computador"*, clique em **Mais informações → Executar assim mesmo**.
+
+**Mac:** abra o arquivo e arraste o Exame de Faixa para **Aplicativos**. Na primeira vez, vá em **Ajustes do Sistema → Privacidade e Segurança** e clique em **Abrir Mesmo Assim**.
+
+**iPhone e iPad:** abra **[o Exame de Faixa](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** no **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. O ícone aparece na tela inicial e o sistema abre em tela cheia, como um aplicativo.
+
+> No celular, o botão **Baixar PDF** abre a janela de compartilhar: dá para salvar em Arquivos ou mandar pelo WhatsApp.
+
+<a id="dicas"></a>
+
+## ✅ Dicas para o dia do exame
+
+- **Feche os cadastros** antes de montar as baterias, combinando um prazo com os professores.
+- **Monte as baterias na véspera** e confira a prévia de cada uma.
+- **Combine as mesas** com os avaliadores antes de começar: cada um fica sempre na mesma mesa.
+- **Peça para cada avaliador entrar no sistema** pelo celular antes do início e abrir a aba **Fichas**.
+- **Confira a internet do local.** O indicador **AO VIVO**, no topo, mostra que o aparelho está recebendo as notas.
+- **Deixe os celulares carregados.** Se um aparelho falhar, o mestre pode confirmar pela mesa.
+- **Baixe as fichas preenchidas** logo depois de finalizar a última bateria.
+
+<a id="faq"></a>
+
+## ❓ Perguntas frequentes
+
+<details>
+<summary><b>Convidei um professor e apareceu "não existe conta com esse e-mail".</b></summary>
+
+O professor precisa criar a conta antes. Confira também se o e-mail digitado é exatamente o da conta dele.
+</details>
+
+<details>
+<summary><b>O professor consegue ver os alunos dos outros?</b></summary>
+
+Todos os professores do exame veem a lista completa de atletas, as notas e os resultados. Cada professor só consegue **editar** os alunos que ele cadastrou. O mestre edita todos.
+</details>
+
+<details>
+<summary><b>O avaliador pode lançar a nota de outra rodada?</b></summary>
+
+Não. Cada avaliador só consegue lançar a nota da rodada atual, e só dos atletas que estão na mesa dele naquele momento. O mestre pode corrigir qualquer nota a qualquer hora.
+</details>
+
+<details>
+<summary><b>Por que o botão "Girar grupos" está bloqueado?</b></summary>
+
+Falta a confirmação de alguma mesa. O aviso acima do botão mostra quais mesas ainda não confirmaram.
+</details>
+
+<details>
+<summary><b>Um avaliador faltou. E agora?</b></summary>
+
+Antes de iniciar, troque o avaliador da mesa ou use **Desativar mesa**. Os atletas do grupo dela são divididos entre as outras mesas, e o rodízio continua em ordem crescente com as mesas que sobraram.
+</details>
+
+<details>
+<summary><b>Como a média é calculada?</b></summary>
+
+É a soma das notas que entram na média dividida pela quantidade delas, só com as notas que aquela bateria avalia. Exemplo, sem Kumitê: (Kihon + Katá + Teórica) ÷ 3. O arredondamento segue o que foi escolhido no exame.
+</details>
+
+<details>
+<summary><b>Corrigi uma nota depois de finalizar. O resultado muda?</b></summary>
+
+Sim. O resultado é recalculado na hora, para todos os professores.
+</details>
+
+<details>
+<summary><b>A internet caiu no meio da bateria.</b></summary>
+
+O indicador no topo muda de **AO VIVO** para **offline**. Quando a conexão voltar, o sistema sincroniza sozinho. Se uma nota não salvar, o campo fica vermelho: digite de novo.
+</details>
+
+<details>
+<summary><b>Meus dados estão seguros?</b></summary>
+
+Cada professor acessa somente os exames de que participa. As permissões são conferidas no servidor, e as senhas não ficam visíveis para ninguém.
+</details>
+
+<a id="suporte"></a>
+
+## 💬 Suporte
+
+Encontrou um problema ou tem uma sugestão? Abra uma [issue](../../issues) aqui no GitHub, contando o que aconteceu e, se puder, com um print da tela.
+
+As versões dos aplicativos ficam em [Releases](../../releases).
+
+<a id="creditos"></a>
+
+## 🙏 Créditos
+
+**Criado e desenvolvido por [Gabriel Araújo](https://github.com/gabrielwhz).**
+
+O Exame de Faixa nasceu dos exames de graduação da **ASDOKS**. Obrigado aos professores, avaliadores e atletas que ajudaram a moldar o sistema.
+
+Fichas de avaliação no modelo da **Federação Baiana de Karatê Interestilos (FBKI)**.
+
+Construído com: [Supabase](https://supabase.com) · [GitHub Pages](https://pages.github.com) · [Capacitor](https://capacitorjs.com) · [Electron](https://www.electronjs.org) · [jsPDF](https://github.com/parallax/jsPDF) · fonte [Barlow](https://fonts.google.com/specimen/Barlow), de Jeremy Tribby.
+
+## 📄 Licença
+
+© 2026 Gabriel Araújo. Todos os direitos reservados. Veja os termos em [LICENSE](LICENSE).
+
+<p align="center"><br><img src="img/logo.svg" alt="" width="48"><br><sub><b>Exame de Faixa</b> · Oss! 🥋</sub></p>

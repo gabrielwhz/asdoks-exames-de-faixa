@@ -323,7 +323,7 @@ export function erroTexto(e) {
   }
 
   if (/relation .* does not exist|Could not find the (table|function)/i.test(m)) {
-    return "O banco de dados ainda não foi configurado (rode database/schema.sql no Supabase).";
+    return "O sistema está passando por uma atualização. Tente novamente em alguns minutos.";
   }
 
   if (/JWT|session/i.test(m)) {

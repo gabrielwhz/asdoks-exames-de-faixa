@@ -47,11 +47,10 @@ async function carregarPerfil() {
 }
 
 function telaConfig() {
-  app.innerHTML = `<main class="centro"><div class="cartao pilha" style="max-width:520px">
+  app.innerHTML = `<main class="centro"><div class="cartao pilha" style="max-width:440px">
     <img src="img/logo.svg" width="56" height="56" alt="">
-    <h1>Falta configurar</h1>
-    <p>Abra o arquivo <b>js/config.js</b> e cole a <b>Project URL</b> e a chave <b>anon public</b> do seu projeto do Supabase.
-    O passo a passo está em docs/INSTALACAO.md.</p></div></main>`;
+    <h1>Em manutenção</h1>
+    <p class="mut">O Exame de Faixa está passando por uma atualização. Tente novamente em alguns minutos.</p></div></main>`;
 }
 
 function telaLogin(modo = "entrar") {
