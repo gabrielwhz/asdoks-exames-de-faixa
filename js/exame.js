@@ -1,0 +1,424 @@
+// Tela do exame: carrega os dados, mantém tudo sincronizado em tempo real e troca as abas.
+
+import { sb, $, $$, esc, toast, erroTexto, ICONE, fmtData, cmpNome, FASES } from "./lib.js";
+import { topoHTML, ligarTopo } from "./app.js";
+import * as vFichas from "./v-fichas.js";
+import * as vBaterias from "./v-baterias.js";
+import * as vAtletas from "./v-atletas.js";
+import * as vResultados from "./v-resultados.js";
+import * as vExame from "./v-exame.js";
+
+const ABAS = [
+  { k: "fichas", nome: "Fichas", ic: ICONE.ficha, v: vFichas },
+  { k: "baterias", nome: "Baterias", ic: ICONE.bateria, v: vBaterias },
+  { k: "atletas", nome: "Atletas", ic: ICONE.atletas, v: vAtletas },
+  { k: "resultados", nome: "Resultados", ic: ICONE.resultado, v: vResultados },
+  { k: "exame", nome: "Exame", ic: ICONE.exame, v: vExame }
+];
+
+let X = null;
+
+export function fecharExame() {
+  if (!X) {
+    return;
+  }
+
+  clearInterval(X.timer);
+  clearTimeout(X.agenda);
+
+  if (X.canal) {
+    sb.removeChannel(X.canal);
+  }
+
+  document.removeEventListener("visibilitychange", X.aoVoltar);
+  X = null;
+}
+
+export async function abrirExame(root, G, id, aba, sub) {
+  if (X && X.id === id && X.render) {
+    X.aba = aba || X.aba;
+    X.sub = sub || null;
+    window.scrollTo(0, 0);
+    return X.render(true);
+  }
+
+  if (X && X.id === id) {
+    X.aba = aba || X.aba;
+    X.sub = sub || null;
+    return;
+  }
+
+  fecharExame();
+
+  X = {
+    id,
+    root,
+    me: G.user.id,
+    perfil: G.perfil,
+    aba: aba || null,
+    sub: sub || null,
+    ex: null,
+    mestre: false,
+    membros: [],
+    convites: [],
+    atletas: [],
+    baterias: [],
+    mesas: [],
+    notas: {},
+    resultados: {},
+    ui: {},
+    aoVivo: false
+  };
+
+  root.innerHTML = `${topoHTML({ voltar: "#/", titulo: "Carregando…" })}<main class="pagina"><p class="carregando">Carregando o exame…</p></main>`;
+  ligarTopo(root);
+
+  const ok = await recarregar();
+
+  if (!ok || !X) {
+    return;
+  }
+
+  if (!X.aba) {
+    X.aba = minhasMesasAtivas().length ? "fichas" : X.mestre ? "baterias" : "atletas";
+  }
+
+  X.render = render;
+  X.recarregar = recarregar;
+  X.avisar = avisar;
+
+  montarShell();
+  render(true);
+  conectar();
+}
+
+// ---------------------------------------------------------------- dados
+
+// As recargas rodam uma de cada vez, em ordem: assim uma resposta antiga nunca sobrescreve uma nova.
+function recarregar() {
+  const alvo = X;
+
+  if (!alvo) {
+    return Promise.resolve(false);
+  }
+
+  alvo.fila = (alvo.fila || Promise.resolve()).then(() => carregar(alvo), () => carregar(alvo));
+  return alvo.fila;
+}
+
+async function carregar(alvo) {
+  if (X !== alvo) {
+    return false;
+  }
+
+  const id = alvo.id;
+  const [ex, mem, atl, bat, mes, nts, res] = await Promise.all([
+    sb.from("exames").select("*").eq("id", id).maybeSingle(),
+    sb.from("exame_membros").select("*").eq("exame_id", id),
+    sb.from("atletas").select("*").eq("exame_id", id),
+    sb.from("baterias").select("*").eq("exame_id", id).order("ordem"),
+    sb.from("mesas").select("*").eq("exame_id", id).order("numero"),
+    sb.from("notas").select("*").eq("exame_id", id),
+    sb.from("resultados").select("*").eq("exame_id", id)
+  ]);
+
+  if (X !== alvo) {
+    return false;
+  }
+
+  const erro = [ex, mem, atl, bat, mes, nts, res].find(r => r.error);
+
+  if (erro) {
+    if (!alvo.ex) {
+      alvo.root.innerHTML = `${topoHTML({ voltar: "#/", titulo: "Erro" })}<main class="pagina"><div class="aviso erro">${esc(erroTexto(erro.error))}</div></main>`;
+      ligarTopo(alvo.root);
+    } else {
+      setAoVivo(false);
+    }
+
+    return false;
+  }
+
+  if (!ex.data) {
+    fecharExame();
+    toast("Este exame não existe mais ou você não faz parte dele.", "erro");
+    location.hash = "#/";
+    return false;
+  }
+
+  alvo.ex = ex.data;
+  alvo.mestre = ex.data.owner_id === alvo.me;
+  alvo.membros = mem.data.sort((a, b) => (a.papel === "mestre" ? -1 : b.papel === "mestre" ? 1 : cmpNome(a.nome, b.nome)));
+  alvo.atletas = atl.data.sort((a, b) => cmpNome(a.nome, b.nome));
+  alvo.baterias = bat.data;
+  alvo.mesas = mes.data;
+  alvo.notas = Object.fromEntries(nts.data.map(n => [n.atleta_id, n]));
+  alvo.resultados = Object.fromEntries(res.data.map(r => [r.atleta_id, r]));
+
+  if (alvo.mestre) {
+    const cv = await sb.from("exame_convites").select("*").eq("exame_id", id).order("created_at", { ascending: false });
+
+    alvo.convites = cv.data || [];
+  }
+
+  return true;
+}
+
+// ---------------------------------------------------------------- tempo real
+
+function conectar() {
+  const alvo = X;
+  const agendar = () => {
+    clearTimeout(alvo.agenda);
+    alvo.agenda = setTimeout(async () => {
+      if (X !== alvo) {
+        return;
+      }
+
+      if (await recarregar()) {
+        render();
+      }
+    }, 250);
+  };
+
+  let canal = sb.channel(`exame-${alvo.id}`, { config: { broadcast: { self: false } } });
+
+  ["atletas", "baterias", "mesas", "notas", "resultados", "exame_membros"].forEach(t => {
+    canal = canal.on("postgres_changes", { event: "*", schema: "public", table: t, filter: `exame_id=eq.${alvo.id}` }, agendar);
+  });
+
+  canal = canal
+    .on("postgres_changes", { event: "*", schema: "public", table: "exames", filter: `id=eq.${alvo.id}` }, agendar)
+    .on("broadcast", { event: "sync" }, agendar);
+
+  canal.subscribe(st => {
+    if (X !== alvo) {
+      return;
+    }
+
+    setAoVivo(st === "SUBSCRIBED");
+
+    if (st === "SUBSCRIBED") {
+      agendar();
+    }
+  });
+
+  alvo.canal = canal;
+
+  // rede de segurança: recarrega de tempos em tempos e ao voltar para o app
+  alvo.timer = setInterval(() => {
+    if (!document.hidden) {
+      agendar();
+    }
+  }, 20000);
+
+  alvo.aoVoltar = () => {
+    if (!document.hidden) {
+      agendar();
+    }
+  };
+
+  document.addEventListener("visibilitychange", alvo.aoVoltar);
+}
+
+// Avisa os outros aparelhos que algo mudou (cobre exclusões, que o banco não transmite com filtro).
+function avisar() {
+  if (X && X.canal) {
+    X.canal.send({ type: "broadcast", event: "sync", payload: {} });
+  }
+}
+
+function setAoVivo(on) {
+  if (!X) {
+    return;
+  }
+
+  X.aoVivo = on;
+
+  const el = $("#aoVivo", X.root);
+
+  if (el) {
+    el.className = "ao-vivo" + (on ? " on" : "");
+    el.title = on ? "Conectado: as mudanças aparecem na hora" : "Reconectando…";
+    el.querySelector("span").textContent = on ? "ao vivo" : "offline";
+  }
+}
+
+// ---------------------------------------------------------------- consultas úteis (usadas pelas abas)
+
+export function minhasMesasAtivas(x = X) {
+  return x.mesas.filter(m => m.examinador_id === x.me && ["em_andamento", "pausada"].includes(bateriaDe(m.bateria_id, x)?.status));
+}
+
+export const bateriaDe = (id, x = X) => x.baterias.find(b => b.id === id);
+export const mesaDe = (id, x = X) => x.mesas.find(m => m.id === id);
+export const atletaDe = (id, x = X) => x.atletas.find(a => a.id === id);
+export const mesasDaBateria = (bid, x = X) => x.mesas.filter(m => m.bateria_id === bid)
+  .sort((a, b) => a.numero - b.numero || String(a.created_at).localeCompare(String(b.created_at)));
+
+// Grupo = atletas que começam juntos numa mesa (mesa_id é a mesa do Kihon).
+export const atletasDoGrupo = (mid, x = X) => x.atletas.filter(a => a.mesa_id === mid).sort((a, b) => a.ordem - b.ordem || cmpNome(a.nome, b.nome));
+export const atletasDaMesa = atletasDoGrupo;
+
+// Mesa em que um grupo está numa fase: anda uma mesa a cada giro (mesmo cálculo do banco).
+export function mesaNaFase(mesaGrupo, fase, x = X) {
+  const m = mesaDe(mesaGrupo, x);
+
+  if (!m) {
+    return null;
+  }
+
+  const ms = mesasDaBateria(m.bateria_id, x);
+  const i = ms.findIndex(q => q.id === m.id);
+
+  return ms[(i + FASES.indexOf(fase)) % ms.length];
+}
+
+// Qual grupo (mesa de origem) está numa mesa durante uma fase.
+export function grupoNaMesa(mesaId, fase, x = X) {
+  const m = mesaDe(mesaId, x);
+
+  if (!m) {
+    return null;
+  }
+
+  const ms = mesasDaBateria(m.bateria_id, x);
+  const i = ms.findIndex(q => q.id === m.id);
+  const n = ms.length;
+
+  return ms[((i - FASES.indexOf(fase)) % n + n) % n];
+}
+
+export function mesaAtual(a, x = X) {
+  const b = bateriaDe(a.bateria_id, x);
+
+  return b && a.mesa_id ? mesaNaFase(a.mesa_id, b.fase, x) : null;
+}
+export const atletasDaBateria = (bid, x = X) => x.atletas.filter(a => a.bateria_id === bid);
+
+export function nomeMembro(uid, x = X) {
+  if (!uid) {
+    return "Sem examinador";
+  }
+
+  const m = x.membros.find(p => p.user_id === uid);
+
+  return m ? (m.nome || m.email) : "Professor removido";
+}
+
+export const STATUS = {
+  preparando: { t: "Aguardando início", c: "" },
+  em_andamento: { t: "Em andamento", c: "verde" },
+  pausada: { t: "Pausada", c: "ouro" },
+  finalizada: { t: "Finalizada", c: "azul" }
+};
+
+export const statusHTML = s => `<span class="chip ${STATUS[s]?.c || ""}">${STATUS[s]?.t || s}</span>`;
+
+// ---------------------------------------------------------------- desenho da tela
+
+function montarShell() {
+  X.root.innerHTML = `<div id="topoEx"></div>
+    <nav class="bnav" aria-label="Seções do exame">${ABAS.map(a => `<a href="#/exame/${X.id}/${a.k}" data-aba="${a.k}">${a.ic}<span>${a.nome}</span><i class="ponto" hidden></i></a>`).join("")}</nav>
+    <main class="pagina com-nav" id="conteudo"></main>`;
+}
+
+function render(trocouAba = false) {
+  if (!X || !X.ex) {
+    return;
+  }
+
+  const aba = ABAS.find(a => a.k === X.aba) || ABAS[0];
+
+  X.aba = aba.k;
+  document.title = `${X.ex.nome} — Exame de Faixa`;
+
+  $("#topoEx", X.root).innerHTML = topoHTML({
+    voltar: "#/",
+    titulo: X.ex.nome,
+    sub: esc([X.ex.data ? fmtData(X.ex.data) : "", X.mestre ? "Professor mestre" : "Professor"].filter(Boolean).join(" · ")),
+    extra: `<span id="aoVivo" class="ao-vivo${X.aoVivo ? " on" : ""}"><i></i><span>${X.aoVivo ? "ao vivo" : "offline"}</span></span>`
+  });
+  ligarTopo(X.root);
+
+  $$(".bnav a", X.root).forEach(a => {
+    a.setAttribute("aria-current", a.dataset.aba === aba.k ? "page" : "false");
+  });
+
+  const ponto = $('.bnav a[data-aba="fichas"] .ponto', X.root);
+
+  if (ponto) {
+    ponto.hidden = !minhasMesasAtivas().length;
+  }
+
+  const el = $("#conteudo", X.root);
+
+  // Guarda o que a pessoa está digitando para não perder com as atualizações ao vivo.
+  const guardados = {};
+
+  if (!trocouAba) {
+    $$("[data-k]", el).forEach(i => {
+      if (i.dataset.sujo) {
+        guardados[i.dataset.k] = i.type === "checkbox" ? i.checked : i.value;
+      }
+    });
+  }
+
+  const ativo = document.activeElement;
+  const foco = !trocouAba && ativo && el.contains(ativo) && ativo.dataset.k ? ativo.dataset.k : null;
+  let cursor = null;
+
+  try {
+    cursor = foco ? [ativo.selectionStart, ativo.selectionEnd] : null;
+  } catch (e) { }
+
+  const rolagem = window.scrollY;
+
+  aba.v.render(X, el);
+
+  Object.entries(guardados).forEach(([k, v]) => {
+    const i = el.querySelector(`[data-k="${CSS.escape(k)}"]`);
+
+    if (i) {
+      if (i.type === "checkbox") {
+        i.checked = v;
+      } else {
+        i.value = v;
+      }
+
+      i.dataset.sujo = "1";
+      i.dispatchEvent(new Event("restaurado"));
+    }
+  });
+
+  if (foco) {
+    const i = el.querySelector(`[data-k="${CSS.escape(foco)}"]`);
+
+    if (i && !i.disabled) {
+      i.focus({ preventScroll: true });
+
+      try {
+        if (cursor) {
+          i.setSelectionRange(cursor[0], cursor[1]);
+        }
+      } catch (e) { }
+    }
+  }
+
+  if (!trocouAba) {
+    window.scrollTo(0, rolagem);
+  }
+}
+
+// Marca campos como "sujos" (digitados e ainda não salvos).
+document.addEventListener("input", e => {
+  if (e.target.dataset && e.target.dataset.k) {
+    e.target.dataset.sujo = "1";
+  }
+}, true);
+
+document.addEventListener("change", e => {
+  if (e.target.dataset && e.target.dataset.k) {
+    e.target.dataset.sujo = "1";
+  }
+}, true);
