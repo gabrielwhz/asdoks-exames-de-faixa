@@ -71,6 +71,7 @@ export const ICONE = {
   lixo: svg('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
   cadeado: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
   mais: svg('<path d="M12 5v14M5 12h14"/>'),
+  baixar: svg('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
   imprimir: svg('<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>'),
   play: svg('<path d="M7 4l13 8-13 8z"/>'),
   pausa: svg('<path d="M8 4v16M16 4v16"/>'),
@@ -98,12 +99,77 @@ export function faixaHTML(g) {
   return `<span class="faixa"><i style="background:${f ? f.cor : "#AAB2C2"}"></i>${esc(g)}</span>`;
 }
 
-export const listaFaixasHTML = () => FAIXAS.map(f => `<option value="${esc(f.nome)}"></option>`).join("");
+// "Verde II" -> { base: "Verde", estagio: "II" }
+const ESTAGIO = /^(.*?)\s+(I{1,3})$/;
+
+export function separarFaixa(g) {
+  const m = ESTAGIO.exec(String(g || "").trim());
+
+  return m ? { base: m[1], estagio: m[2] } : { base: String(g || "").trim(), estagio: "" };
+}
+
+// Faixas do cadastro (sem estágio) e quais delas têm estágios.
+export const FAIXAS_BASE = FAIXAS.map(f => f.nome).filter(n => !ESTAGIO.test(n));
+export const estagiosDe = base => FAIXAS.map(f => separarFaixa(f.nome)).filter(x => x.base === base && x.estagio).map(x => x.estagio);
+
+// Ordem padrão de todas as listas de atletas: graduação, depois nome.
+export const cmpAtleta = (a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao) || cmpNome(a.nome, b.nome);
+export const ordenarAtletas = lista => [...lista].sort(cmpAtleta);
 
 // ---------------------------------------------------------------- notas
 
 export const COMP = { kihon: "Kihon", kata: "Katá", kumite: "Kumitê", teorica: "Teórica" };
 export const FASES = ["kihon", "kata", "kumite"];
+
+// Campos de nota (classe "so-nota"): aceitam só números e uma vírgula, de 0 a 10, até 2 casas.
+export function limparNota(txt) {
+  let t = String(txt ?? "").replace(/\./g, ",").replace(/[^0-9,]/g, "");
+  const i = t.indexOf(",");
+
+  if (i >= 0) {
+    t = t.slice(0, i + 1) + t.slice(i + 1).replace(/,/g, "").slice(0, 2);
+  }
+
+  t = t.replace(/^0+(?=\d)/, "");
+
+  return t;
+}
+
+const notaValida = t => t === "" || (Number(t.replace(",", ".")) <= 10 && !/^10,\d*[1-9]/.test(t));
+
+document.addEventListener("beforeinput", e => {
+  const el = e.target;
+
+  if (!el.classList || !el.classList.contains("so-nota") || !e.data) {
+    return;
+  }
+
+  if (/[^0-9.,]/.test(e.data)) {
+    e.preventDefault();
+  }
+}, true);
+
+document.addEventListener("input", e => {
+  const el = e.target;
+
+  if (!el.classList || !el.classList.contains("so-nota")) {
+    return;
+  }
+
+  const t = limparNota(el.value);
+
+  if (notaValida(t)) {
+    el.dataset.ultimaValida = t;
+
+    if (t !== el.value) {
+      el.value = t;
+    }
+  } else {
+    el.value = el.dataset.ultimaValida ?? "";
+    el.classList.add("treme");
+    setTimeout(() => el.classList.remove("treme"), 300);
+  }
+}, true);
 
 // "8,5" -> 8.5 | "" -> null | inválido -> NaN
 export function lerNota(txt) {
@@ -141,6 +207,68 @@ export function regraTexto(ex) {
   const n = ex.componentes.length;
 
   return `Média = (${ex.componentes.map(c => COMP[c]).join(" + ")}) ÷ ${n} · aprovado com ${fmtNota(ex.media_minima)} ou mais`;
+}
+
+// ---------------------------------------------------------------- scripts sob demanda
+
+const scripts = {};
+
+export function carregarScript(url) {
+  if (!scripts[url]) {
+    scripts[url] = new Promise((ok, falha) => {
+      const sc = document.createElement("script");
+
+      sc.src = url;
+      sc.onload = ok;
+      sc.onerror = () => {
+        delete scripts[url];
+        falha(new Error("Não foi possível carregar o gerador de PDF. Verifique a internet."));
+      };
+      document.head.appendChild(sc);
+    });
+  }
+
+  return scripts[url];
+}
+
+// Confere a senha da conta do mestre antes de uma ação perigosa.
+export function pedirSenha({ titulo, texto, ok = "Confirmar", email }) {
+  return new Promise(res => {
+    let liberado = false;
+    const d = modal({
+      titulo,
+      corpo: `<div class="pilha"><p>${texto}</p>
+        <label class="campo">Sua senha<input type="password" id="senhaConf" autocomplete="current-password"></label></div>`,
+      acoes: [
+        { texto: "Cancelar", classe: "alt" },
+        {
+          texto: ok,
+          classe: "perigo",
+          onClick: async dd => {
+            const senha = $("#senhaConf", dd).value;
+
+            if (!senha) {
+              toast("Digite sua senha.", "erro");
+              return false;
+            }
+
+            const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+
+            if (error) {
+              toast(/Invalid login/i.test(error.message) ? "Senha incorreta." : erroTexto(error), "erro");
+              $("#senhaConf", dd).select();
+              return false;
+            }
+
+            liberado = true;
+          }
+        }
+      ],
+      aoAbrir: dd => setTimeout(() => $("#senhaConf", dd).focus(), 50)
+    });
+
+    d.addEventListener("close", () => res(liberado));
+  });
 }
 
 // ---------------------------------------------------------------- avisos

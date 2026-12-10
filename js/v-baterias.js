@@ -5,10 +5,10 @@
 // - Cada grupo de atletas começa numa mesa (Kihon).
 // - A cada giro do mestre, todos os grupos andam uma mesa: Katá com outro examinador, depois Kumitê com outro.
 
-import { sb, $, $$, esc, cmpNome, norm, toast, modal, confirmar, comBotao, faixaHTML, faixaIdx,
-  COMP, FASES, lerNota, fmtNota, ICONE } from "./lib.js";
+import { sb, $, $$, esc, cmpNome, cmpAtleta, norm, toast, modal, confirmar, comBotao, faixaHTML, faixaIdx,
+  COMP, FASES, lerNota, fmtNota, ICONE, pedirSenha } from "./lib.js";
 import { bateriaDe, mesaDe, mesasDaBateria, atletasDoGrupo, atletasDaBateria, nomeMembro, statusHTML,
-  mesaNaFase, grupoNaMesa } from "./exame.js";
+  mesaNaFase, grupoNaMesa, atletasNaMesaAgora, confirmado, pendentes } from "./exame.js";
 
 export function render(X, el) {
   X.ui.bat = X.ui.bat || { gerar: false, plano: null };
@@ -26,22 +26,22 @@ export function render(X, el) {
   renderLista(X, el);
 }
 
-const rodada = b => FASES.indexOf(b.fase) + 1;
+const rodada = b => b.notas.indexOf(b.fase) + 1;
 
 // ================================================================ progresso
 
-function progresso(X, atletas) {
+function progresso(X, atletas, b) {
   const pres = atletas.filter(a => !a.faltou);
   const p = {};
 
-  FASES.forEach(c => {
+  b.notas.forEach(c => {
     p[c] = pres.filter(a => X.notas[a.id] && X.notas[a.id][c] != null).length;
   });
 
   return { total: pres.length, faltas: atletas.length - pres.length, ...p };
 }
 
-const progressoHTML = (pr, atual) => `<div class="progresso">${FASES.map(c => {
+const progressoHTML = (pr, b, atual) => `<div class="progresso" style="grid-template-columns:repeat(${b.notas.length},1fr)">${b.notas.map(c => {
   const pct = pr.total ? Math.round(pr[c] / pr.total * 100) : 0;
 
   return `<div class="prog ${c === atual ? "ativa" : ""}"><span>${COMP[c]}</span><b>${pr[c]}/${pr.total}</b><i style="width:${pct}%"></i></div>`;
@@ -82,7 +82,7 @@ function renderLista(X, el) {
       ap.onclick = async () => {
         const prep = X.baterias.filter(b => b.status === "preparando");
 
-        if (!await confirmar(`Apagar ${prep.length} bateria(s) que ainda não começaram? Os atletas delas voltam para “Sem bateria”.`, { titulo: "Apagar baterias", ok: "Apagar", perigo: true })) {
+        if (!await pedirSenha({ titulo: "Apagar baterias", texto: `Apagar ${prep.length} bateria(s) que ainda não começaram? Os atletas delas voltam para “Sem bateria”.<br><br>Para confirmar, digite a senha da sua conta.`, ok: "Apagar", email: X.perfil.email })) {
           return;
         }
 
@@ -106,15 +106,15 @@ function cartaoBateria(X, b) {
   const atl = atletasDaBateria(b.id);
   const mesas = mesasDaBateria(b.id);
   const grads = [...new Set(atl.map(a => a.graduacao || ""))].sort((a, c) => faixaIdx(a) - faixaIdx(c));
-  const pr = progresso(X, atl);
-  const fase = b.status === "preparando" ? "" : b.status === "finalizada" ? "Concluída" : `Rodada ${rodada(b)} de 3 · ${COMP[b.fase]}`;
+  const pr = progresso(X, atl, b);
+  const fase = b.status === "preparando" ? `Notas: ${b.notas.map(c => COMP[c]).join(", ")}` : b.status === "finalizada" ? "Concluída" : `Rodada ${rodada(b)} de ${b.notas.length} · ${COMP[b.fase]}`;
 
   return `<a class="cartao bat-card ${b.status}" href="#/exame/${X.id}/baterias/${b.id}">
     <div class="linha"><b class="cresce bat-nome">${esc(b.nome)}</b>${statusHTML(b.status)}</div>
     <div class="meta"><span>${atl.length} atleta(s)</span><span>${mesas.length} mesa(s)</span>${pr.faltas ? `<span>${pr.faltas} falta(s)</span>` : ""}${fase ? `<b>${fase}</b>` : ""}</div>
     <div class="meta">${grads.map(g => faixaHTML(g)).join("")}</div>
     <div class="meta"><span>Examinadores: ${esc(mesas.map(m => nomeMembro(m.examinador_id)).join(", ") || "—")}</span></div>
-    ${b.status !== "preparando" ? progressoHTML(pr, b.status === "finalizada" ? null : b.fase) : ""}
+    ${b.status !== "preparando" ? progressoHTML(pr, b, b.status === "finalizada" ? null : b.fase) : ""}
   </a>`;
 }
 
@@ -147,6 +147,10 @@ function geradorHTML(X, sem) {
     ${grads.length ? `<fieldset class="caixa"><legend>Graduações que entram na bateria</legend>
       <div class="chips">${grads.map(g => `<label class="chk"><input type="checkbox" data-k="ger:g:${esc(g.k)}" data-grad="${esc(g.k)}" data-qtd="${g.qtd}"> ${faixaHTML(g.nome === "Sem graduação" ? "" : g.nome)} <span class="mut">(${g.qtd})</span></label>`).join("")}</div>
     </fieldset>` : ""}
+    <fieldset class="caixa"><legend>Notas avaliadas nesta bateria</legend>
+      <div class="chips">${FASES.map(c => `<label class="chk"><input type="checkbox" data-k="ger:n:${c}" data-gnota="${c}" checked> ${COMP[c]}</label>`).join("")}</div>
+      <p class="mut peq">Desmarque a nota que a graduação não faz (ex.: faixa branca sem Kumitê). Ela não é lançada e não entra na média.</p>
+    </fieldset>
     <label class="campo curto">Atletas por bateria (no máximo)
       <input type="number" min="1" max="999" inputmode="numeric" data-k="ger:total" id="gTotal" placeholder="ex.: 50"></label>
     <p class="mut peq" id="gResumo">Marque as graduações para ver quantos atletas entram.</p>
@@ -166,6 +170,11 @@ function lerGerador(el, exigirGrads = true) {
   const ex = $$("[data-ex]", el).filter(i => i.checked).map(i => i.dataset.ex);
   const grads = $$("[data-grad]", el).filter(i => i.checked).map(i => i.dataset.grad);
   const total = parseInt($("#gTotal", el).value, 10);
+  const notas = $$("[data-gnota]", el).filter(i => i.checked).map(i => i.dataset.gnota);
+
+  if (!notas.length) {
+    throw new Error("Marque pelo menos uma nota para a bateria.");
+  }
 
   if (!ex.length) {
     throw new Error("Marque pelo menos um avaliador.");
@@ -180,7 +189,7 @@ function lerGerador(el, exigirGrads = true) {
     throw new Error("Informe quantos atletas cabem na bateria.");
   }
 
-  return { ex, grads, total };
+  return { ex, grads, total, notas };
 }
 
 const dividir = (k, n) => Array.from({ length: n }, (_, i) => Math.floor(k / n) + (i < k % n ? 1 : 0));
@@ -188,7 +197,7 @@ const dividir = (k, n) => Array.from({ length: n }, (_, i) => Math.floor(k / n) 
 // Junta os atletas das graduações escolhidas e divide em baterias de até "total" atletas.
 // Se passar do limite, cria mais de uma bateria, com tamanhos equilibrados.
 // Dentro de cada bateria, os atletas são divididos igualmente entre os avaliadores (um grupo por mesa).
-function montarPlano(X, sem, { ex, grads, total }) {
+function montarPlano(X, sem, { ex, grads, total, notas }) {
   const lista = sem.filter(a => grads.includes(norm(a.graduacao)))
     .sort((a, b) => faixaIdx(a.graduacao) - faixaIdx(b.graduacao) || cmpNome(a.graduacao, b.graduacao) || cmpNome(a.nome, b.nome));
   const nomeGrads = [...new Set(lista.map(a => a.graduacao || "Sem graduação"))].join(", ");
@@ -208,6 +217,7 @@ function montarPlano(X, sem, { ex, grads, total }) {
 
     return {
       nome: `Bateria ${n} — ${nomeGrads}${nb > 1 ? ` (${j + 1}/${nb})` : ""}`,
+      notas,
       mesas: porMesa.map((q, m) => {
         const atl = parte.slice(p, p + q);
 
@@ -231,7 +241,7 @@ function previaHTML(X, plano) {
       const tam = [...new Set(b.mesas.map(m => m.atletas.length))].sort((x, y) => x - y);
 
       return `<div class="previa-bat"><b>${esc(b.nome)}</b>
-        <div class="mut peq">${qtd} atletas ÷ ${b.mesas.length} avaliadores = grupos de ${tam.join(" ou ")}</div>
+        <div class="mut peq">${qtd} atletas ÷ ${b.mesas.length} avaliadores = grupos de ${tam.join(" ou ")} · Notas: ${b.notas.map(c => COMP[c]).join(" → ")}</div>
         <ul>${b.mesas.map((m, k) => `<li><b>Grupo ${k + 1}</b> (começa na Mesa ${k + 1} — ${esc(nomeMembro(m.examinador_id))}): ${m.atletas.map(id => esc(nome(id))).join(", ")}</li>`).join("")}</ul></div>`;
     }).join("")}
     <div class="linha"><button type="button" class="btn" id="gCriar">Criar ${plano.length} bateria(s)</button>
@@ -266,7 +276,7 @@ function ligarGerador(X, el, sem) {
       (ex ? ` · cerca de <b>${Math.ceil(porB / ex)}</b> atleta(s) por mesa com ${ex} avaliador(es).` : ".");
   };
 
-  $$("[data-grad], [data-ex], #gTotal", el).forEach(x => x.addEventListener("input", resumo));
+  $$("[data-grad], [data-ex], [data-gnota], #gTotal", el).forEach(x => x.addEventListener("input", resumo));
   $$("[data-grad], [data-ex], #gTotal", el).forEach(x => {
     x.addEventListener("change", resumo);
     x.addEventListener("restaurado", resumo);
@@ -284,9 +294,9 @@ function ligarGerador(X, el, sem) {
   };
 
   $("#gVazia", el).onclick = e => comBotao(e.currentTarget, async () => {
-    const { ex } = lerGerador(el, false);
+    const { ex, notas } = lerGerador(el, false);
     const n = X.baterias.reduce((m, b) => Math.max(m, b.ordem), 0) + 1;
-    const { error } = await sb.rpc("criar_baterias", { p_exame: X.id, p_plano: [{ nome: `Bateria ${n}`, mesas: ex.map(id => ({ examinador_id: id, atletas: [] })) }] });
+    const { error } = await sb.rpc("criar_baterias", { p_exame: X.id, p_plano: [{ nome: `Bateria ${n}`, notas, mesas: ex.map(id => ({ examinador_id: id, atletas: [] })) }] });
 
     if (error) {
       throw error;
@@ -325,53 +335,61 @@ function ligarGerador(X, el, sem) {
 
 function renderBateria(X, el, b) {
   const mesas = mesasDaBateria(b.id);
-  const atl = atletasDaBateria(b.id);
+  const atl = atletasDaBateria(b.id).sort(cmpAtleta);
   const semGrupo = atl.filter(a => !a.mesa_id);
-  const pr = progresso(X, atl);
+  const pr = progresso(X, atl, b);
   const fin = b.status === "finalizada";
   const prep = b.status === "preparando";
-  const i = FASES.indexOf(b.fase);
-  const prox = FASES[i + 1];
-  const ant = FASES[i - 1];
+  const ativa = !prep && !fin;
+  const i = b.notas.indexOf(b.fase);
+  const prox = b.notas[i + 1];
+  const ant = b.notas[i - 1];
+  const pend = ativa ? pendentes(b) : [];
+  const ultima = !prox;
 
   el.innerHTML = `<a class="link voltar-link" href="#/exame/${X.id}/baterias">${ICONE.voltar} Todas as baterias</a>
-    <div class="cabeca"><div><h1>${esc(b.nome)} ${X.mestre ? `<button type="button" class="ic-btn" id="bRen" aria-label="Renomear bateria">${ICONE.editar}</button>` : ""}</h1>
+    <div class="cabeca"><div><h1>${esc(b.nome)} <button type="button" class="ic-btn" id="bRen" aria-label="Renomear bateria">${ICONE.editar}</button></h1>
       <div class="meta">${statusHTML(b.status)}<span>${atl.length} atleta(s)</span><span>${mesas.length} mesa(s)</span>${pr.faltas ? `<span>${pr.faltas} falta(s)</span>` : ""}</div></div></div>
 
     <section class="cartao pilha controle">
-      ${X.mestre ? `<div class="linha quebra">${botoesStatus(b)}</div>` : ""}
-      <div class="rodadas">${FASES.map((c, k) => `<div class="rodada ${fin ? "feita" : k < i ? "feita" : k === i ? "atual" : ""}">
+      <div class="linha quebra">${botoesStatus(b)}</div>
+      ${prep ? `<div><b>Notas desta bateria</b>
+          <div class="chips" style="margin-top:8px">${FASES.map(c => `<label class="chk"><input type="checkbox" data-nota-bat="${c}" ${b.notas.includes(c) ? "checked" : ""}> ${COMP[c]}</label>`).join("")}</div>
+          <p class="mut peq">Só as notas marcadas são lançadas e entram na média desta bateria (ex.: faixa branca sem Kumitê).</p></div>` : ""}
+      <div class="rodadas">${b.notas.map((c, k) => `<div class="rodada ${fin ? "feita" : k < i ? "feita" : k === i && ativa ? "atual" : ""}">
           <small>Rodada ${k + 1}</small><b>${COMP[c]}</b></div>`).join(`<span class="seta">→</span>`)}</div>
       ${fin
-        ? `<p class="mut">Bateria finalizada. As médias estão na aba <a href="#/exame/${X.id}/resultados">Resultados</a>.${X.mestre ? " Para corrigir uma nota, toque no atleta (o resultado é recalculado na hora)." : ""}</p>`
-        : `<p class="mut peq">${prep ? "Ao iniciar, cada grupo faz <b>Kihon</b> na sua mesa." : `Agora: cada examinador lança só a nota de <b>${COMP[b.fase]}</b> do grupo que está na mesa dele.`}</p>
-          ${X.mestre ? `<div class="linha quebra">
-            ${prox ? `<button type="button" class="btn grande" id="bGirar">${ICONE.setas} Girar grupos → ${COMP[prox]}</button>` : ""}
-            ${ant ? `<button type="button" class="link" id="bVoltar">← Voltar para ${COMP[ant]}</button>` : ""}
-          </div>` : ""}`}
-      ${!prep ? progressoHTML(pr, fin ? null : b.fase) : ""}
+        ? `<p class="mut">Bateria finalizada. As médias estão na aba <a href="#/exame/${X.id}/resultados">Resultados</a>. Para corrigir uma nota, toque no atleta (o resultado é recalculado na hora).</p>`
+        : prep
+          ? `<p class="mut peq">Ao iniciar, cada grupo faz <b>${COMP[b.notas[0]]}</b> na sua mesa.</p>`
+          : `<p class="mut peq">Agora: cada avaliador lança só a nota de <b>${COMP[b.fase]}</b> do grupo que está na mesa dele e depois <b>confirma</b>.</p>
+            <div class="aviso ${pend.length ? "ouro" : "ok"}">${pend.length
+              ? `Aguardando confirmação de ${COMP[b.fase]}: ${pend.map(m => `Mesa ${m.numero} (${esc(nomeMembro(m.examinador_id))})`).join(", ")}.`
+              : `${ICONE.check} Todas as mesas confirmaram ${COMP[b.fase]}.`}</div>
+            <div class="linha quebra">
+              ${prox ? `<button type="button" class="btn grande" id="bGirar" ${pend.length ? "disabled" : ""}>${ICONE.setas} Girar grupos → ${COMP[prox]}</button>` : ""}
+              ${ultima ? `<button type="button" class="btn grande" data-st="finalizada" ${pend.length ? "disabled" : ""}>${ICONE.check} Finalizar bateria</button>` : ""}
+              ${ant ? `<button type="button" class="link" id="bVoltar">← Voltar para ${COMP[ant]}</button>` : ""}
+            </div>`}
+      ${!prep ? progressoHTML(pr, b, fin ? null : b.fase) : ""}
     </section>
 
     ${mesas.length ? `<section class="cartao"><h2>Rodízio</h2>
       <div class="rolagem"><table class="tab rodizio">
-        <thead><tr><th>Grupo</th>${FASES.map(c => `<th class="${!fin && c === b.fase ? "atual" : ""}">${COMP[c]}</th>`).join("")}</tr></thead>
+        <thead><tr><th>Grupo</th>${b.notas.map(c => `<th class="${ativa && c === b.fase ? "atual" : ""}">${COMP[c]}</th>`).join("")}</tr></thead>
         <tbody>${mesas.map((g, k) => `<tr><td><b>Grupo ${k + 1}</b><div class="mut peq">${atletasDoGrupo(g.id).length} atleta(s)</div></td>
-          ${FASES.map(c => {
+          ${b.notas.map(c => {
             const m = mesaNaFase(g.id, c);
 
-            return `<td class="${!fin && c === b.fase ? "atual" : ""}">Mesa ${m.numero}<div class="mut peq">${esc(nomeMembro(m.examinador_id))}</div></td>`;
+            return `<td class="${ativa && c === b.fase ? "atual" : ""}">Mesa ${m.numero}<div class="mut peq">${esc(nomeMembro(m.examinador_id))}</div></td>`;
           }).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""}
 
-    <h2>${fin ? "Mesas" : `Mesas agora — ${COMP[b.fase]}`}</h2>
+    <h2>${ativa ? `Mesas agora — ${COMP[b.fase]}` : "Mesas"}</h2>
     <div class="mesas">${mesas.map(m => mesaHTML(X, b, m, mesas)).join("") || `<p class="mut">Nenhuma mesa nesta bateria.</p>`}</div>
     ${semGrupo.length ? `<section class="cartao"><h2>Sem grupo (${semGrupo.length})</h2><ul class="lista">${semGrupo.map(a => linhaAtleta(X, a, b)).join("")}</ul></section>` : ""}
-    ${X.mestre && prep ? `<div class="linha"><button type="button" class="btn alt" id="bMesa">${ICONE.mais} Adicionar mesa</button></div>` : ""}`;
+    ${prep ? `<div class="linha"><button type="button" class="btn alt" id="bMesa">${ICONE.mais} Adicionar mesa</button></div>` : ""}`;
 
   ligarLinhas(X, el);
-
-  if (!X.mestre) {
-    return;
-  }
 
   $("#bRen", el).onclick = () => renomear(X, b);
 
@@ -379,28 +397,53 @@ function renderBateria(X, el, b) {
     bt.onclick = () => mudarStatus(X, b, bt.dataset.st, bt);
   });
 
-  const girar = $("#bGirar", el);
+  $$("[data-nota-bat]", el).forEach(c => {
+    c.onchange = () => {
+      const notas = FASES.filter(f => el.querySelector(`[data-nota-bat="${f}"]`).checked);
 
-  if (girar) {
-    girar.onclick = async () => {
-      const faltam = atl.filter(a => !a.faltou && a.mesa_id && X.notas[a.id]?.[b.fase] == null);
+      if (!notas.length) {
+        c.checked = true;
+        return toast("Deixe pelo menos uma nota na bateria.", "erro");
+      }
 
-      if (faltam.length && !await confirmar(`<b>${faltam.length}</b> atleta(s) ainda estão sem nota de ${COMP[b.fase]} (${faltam.slice(0, 5).map(a => esc(a.nome)).join(", ")}${faltam.length > 5 ? "…" : ""}).<br><br>Girar mesmo assim? Depois só você (mestre) poderá lançar essas notas.`, { titulo: "Girar grupos", ok: "Girar" })) {
+      comBotao(c, () => setar(X, "baterias", b.id, { notas, fase: notas[0] }));
+    };
+  });
+
+  $$("[data-conf-mesa]", el).forEach(bt => {
+    bt.onclick = async () => {
+      const m = mesaDe(bt.dataset.confMesa);
+
+      if (!await confirmar(`Confirmar as notas de ${COMP[b.fase]} pela <b>Mesa ${m.numero}</b> (${esc(nomeMembro(m.examinador_id))})? Use só se o avaliador não conseguir confirmar pelo celular.`, { titulo: "Confirmar pela mesa", ok: "Confirmar" })) {
         return;
       }
 
-      await comBotao(girar, async () => {
-        await setar(X, "baterias", b.id, { fase: prox });
-        toast(`Grupos giraram. Agora: ${COMP[prox]}.`);
+      await comBotao(bt, async () => {
+        const { error } = await sb.rpc("confirmar_mesa", { p_mesa: m.id, p_fase: b.fase });
+
+        if (error) {
+          throw error;
+        }
+
+        await atualizar(X);
       });
     };
+  });
+
+  const girar = $("#bGirar", el);
+
+  if (girar) {
+    girar.onclick = () => comBotao(girar, async () => {
+      await setar(X, "baterias", b.id, { fase: prox });
+      toast(`Grupos giraram. Agora: ${COMP[prox]}.`);
+    });
   }
 
   const voltar = $("#bVoltar", el);
 
   if (voltar) {
     voltar.onclick = async () => {
-      if (!await confirmar(`Voltar todos os grupos para as mesas de <b>${COMP[ant]}</b>? As notas já lançadas não são apagadas.`, { titulo: "Voltar rodada", ok: "Voltar" })) {
+      if (!await confirmar(`Voltar todos os grupos para as mesas de <b>${COMP[ant]}</b>? As notas e confirmações já feitas continuam valendo.`, { titulo: "Voltar rodada", ok: "Voltar" })) {
         return;
       }
 
@@ -408,8 +451,8 @@ function renderBateria(X, el, b) {
     };
   }
 
-  $$("[data-mesa-ex]", el).forEach(s => {
-    s.onchange = () => comBotao(s, () => setar(X, "mesas", s.dataset.mesaEx, { examinador_id: s.value || null }));
+  $$("[data-mesa-ex]", el).forEach(sel => {
+    sel.onchange = () => comBotao(sel, () => setar(X, "mesas", sel.dataset.mesaEx, { examinador_id: sel.value || null }));
   });
 
   $$("[data-rm-mesa]", el).forEach(bt => {
@@ -445,34 +488,40 @@ function botoesStatus(b) {
 
   switch (b.status) {
     case "preparando":
-      return bt("em_andamento", "Iniciar bateria", "verde", ICONE.play) + bt("apagar", "Apagar bateria", "alt");
+      return bt("em_andamento", "Iniciar bateria", "verde", ICONE.play) + bt("apagar", `${ICONE.lixo} Apagar bateria`, "alt");
     case "em_andamento":
-      return bt("pausada", "Pausar", "alt", ICONE.pausa) + bt("finalizada", "Finalizar bateria", "alt", ICONE.check);
+      return bt("pausada", "Pausar", "alt", ICONE.pausa);
     case "pausada":
-      return bt("em_andamento", "Retomar", "verde", ICONE.play) + bt("finalizada", "Finalizar bateria", "alt", ICONE.check);
+      return bt("em_andamento", "Retomar", "verde", ICONE.play);
     default:
-      return bt("em_andamento", "Reabrir bateria", "alt");
+      return bt("em_andamento", "Reabrir bateria", "alt") + bt("apagar", `${ICONE.lixo} Apagar bateria`, "alt");
   }
 }
 
-// Mesa (examinador fixo) e o grupo que está nela na fase atual.
+// Mesa (avaliador fixo), o grupo que está nela na fase atual e a confirmação.
 function mesaHTML(X, b, m, mesas) {
   const fin = b.status === "finalizada";
+  const ativa = !fin && b.status !== "preparando";
   const g = grupoNaMesa(m.id, b.fase);
   const gNum = mesas.findIndex(x => x.id === g?.id) + 1;
-  const atl = fin ? atletasDoGrupo(m.id) : g ? atletasDoGrupo(g.id) : [];
+  const atl = ativa ? atletasNaMesaAgora(m.id) : atletasDoGrupo(m.id);
   const eu = m.examinador_id === X.me;
+  const precisa = ativa && atl.some(a => !a.faltou);
+  const conf = confirmado(m.id, b.fase);
 
   return `<section class="cartao mesa ${eu ? "minha" : ""}">
     <div class="mesa-topo">
       <span class="mesa-num">Mesa ${m.numero}</span>
-      ${X.mestre && !fin ? `<select data-mesa-ex="${m.id}" aria-label="Examinador da mesa ${m.numero}">
-          <option value="">Sem examinador</option>
+      ${!fin ? `<select data-mesa-ex="${m.id}" aria-label="Avaliador da mesa ${m.numero}">
+          <option value="">Sem avaliador</option>
           ${X.membros.map(p => `<option value="${p.user_id}" ${p.user_id === m.examinador_id ? "selected" : ""}>${esc(p.nome || p.email)}</option>`).join("")}
         </select>` : `<b class="cresce">${esc(nomeMembro(m.examinador_id))}${eu ? " (você)" : ""}</b>`}
-      ${X.mestre && b.status === "preparando" && !atletasDoGrupo(m.id).length ? `<button type="button" class="ic-btn perigo" data-rm-mesa="${m.id}" aria-label="Remover mesa ${m.numero}">${ICONE.lixo}</button>` : ""}
+      ${b.status === "preparando" && !atletasDoGrupo(m.id).length ? `<button type="button" class="ic-btn perigo" data-rm-mesa="${m.id}" aria-label="Remover mesa ${m.numero}">${ICONE.lixo}</button>` : ""}
     </div>
-    ${fin ? `<p class="mut peq">Grupo ${mesas.findIndex(x => x.id === m.id) + 1} (começou aqui)</p>` : `<p class="mut peq">Agora: <b>Grupo ${gNum}</b> fazendo <b>${COMP[b.fase]}</b></p>`}
+    ${ativa ? `<div class="linha quebra mesa-status"><span class="mut peq cresce">Agora: <b>Grupo ${gNum}</b> fazendo <b>${COMP[b.fase]}</b></span>
+        ${precisa ? (conf ? `<span class="chip verde">${ICONE.check} Confirmado</span>` : `<span class="chip ouro">Aguardando confirmação</span>`) : ""}</div>
+        ${precisa && !conf ? `<button type="button" class="link" data-conf-mesa="${m.id}">Confirmar pela mesa</button>` : ""}`
+      : `<p class="mut peq">Grupo ${mesas.findIndex(x => x.id === m.id) + 1}${fin ? " (começou aqui)" : ""}</p>`}
     ${atl.length ? `<ul class="lista">${atl.map(a => linhaAtleta(X, a, b)).join("")}</ul>` : `<p class="mut vazio-mini">Nenhum atleta neste grupo.</p>`}
   </section>`;
 }
@@ -483,7 +532,7 @@ function linhaAtleta(X, a, b) {
   const fin = b && b.status === "finalizada";
   const conteudo = `<div class="cresce"><b>${esc(a.nome)}</b>${a.faltou ? ' <span class="chip verm">Faltou</span>' : ""}
       <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
-    ${b ? `<div class="notas-mini">${FASES.map(c => `<span title="${COMP[c]}" class="${!fin && b.fase === c ? "atual" : ""}"><small>${COMP[c].slice(0, 2)}</small>${n[c] != null ? fmtNota(n[c]) : "—"}</span>`).join("")}
+    ${b ? `<div class="notas-mini">${b.notas.map(c => `<span title="${COMP[c]}" class="${!fin && b.fase === c ? "atual" : ""}"><small>${COMP[c].slice(0, 2)}</small>${n[c] != null ? fmtNota(n[c]) : "—"}</span>`).join("")}
       ${fin && r ? `<span class="res ${r.situacao}" title="Média"><small>Méd</small>${r.media != null ? fmtNota(r.media) : "—"}</span>` : ""}</div>` : ""}`;
 
   return X.mestre
@@ -520,7 +569,9 @@ async function mudarStatus(X, b, st, bt) {
   const mesas = mesasDaBateria(b.id);
 
   if (st === "apagar") {
-    if (!await confirmar(`Apagar <b>${esc(b.nome)}</b>? Os atletas dela voltam para “Sem bateria”.`, { titulo: "Apagar bateria", ok: "Apagar", perigo: true })) {
+    const aviso = b.status === "finalizada" ? " As notas continuam salvas, mas os resultados desta bateria somem." : "";
+
+    if (!await pedirSenha({ titulo: "Apagar bateria", texto: `Apagar <b>${esc(b.nome)}</b>? Os atletas dela voltam para “Sem bateria”.${aviso}<br><br>Para confirmar, digite a senha da sua conta.`, ok: "Apagar", email: X.perfil.email })) {
       return;
     }
 
@@ -550,7 +601,7 @@ async function mudarStatus(X, b, st, bt) {
   }
 
   if (st === "finalizada") {
-    const comps = X.ex.componentes;
+    const comps = X.ex.componentes.filter(c => c === "teorica" || b.notas.includes(c));
     const incompletos = atl.filter(a => !a.faltou && comps.some(c => (c === "teorica" ? a.nota_teorica : X.notas[a.id]?.[c]) == null));
     const msg = incompletos.length
       ? `<b>${incompletos.length}</b> atleta(s) estão com notas faltando (${incompletos.slice(0, 5).map(a => esc(a.nome)).join(", ")}${incompletos.length > 5 ? "…" : ""}). Eles ficam como <b>incompletos</b> até você lançar a nota que falta.<br><br>Finalizar e calcular as médias agora?`
@@ -608,6 +659,7 @@ function editarAtleta(X, id) {
   const n = X.notas[a.id] || {};
   const destinos = X.baterias.filter(b => b.status !== "finalizada" || b.id === a.bateria_id);
   const b = bateriaDe(a.bateria_id);
+  const notasDo = b ? b.notas : FASES;
 
   modal({
     titulo: a.nome,
@@ -629,7 +681,7 @@ function editarAtleta(X, id) {
       ${b && b.status !== "preparando" && b.status !== "finalizada" ? `<p class="mut peq">Ao trocar de grupo, o atleta passa a girar junto com o novo grupo.</p>` : ""}
       <label class="chk"><input type="checkbox" id="eFalta" ${a.faltou ? "checked" : ""}> Faltou</label>
       <fieldset class="caixa"><legend>Notas (como mestre você pode corrigir a qualquer momento)</legend>
-        <div class="grade3">${FASES.map(c => `<label class="campo">${COMP[c]}<input class="nota-in peq" inputmode="decimal" data-nota="${c}" value="${fmtNota(n[c])}" placeholder="—">
+        <div class="grade3">${notasDo.map(c => `<label class="campo">${COMP[c]}<input class="nota-in peq so-nota" inputmode="decimal" data-nota="${c}" value="${fmtNota(n[c])}" placeholder="—">
           <small class="mut">${n[c + "_por"] ? `por ${esc(nomeMembro(n[c + "_por"]))}` : "&nbsp;"}</small></label>`).join("")}</div>
       </fieldset>
     </div>`,
@@ -642,7 +694,7 @@ function editarAtleta(X, id) {
           const falta = $("#eFalta", d).checked;
           const novas = {};
 
-          for (const c of FASES) {
+          for (const c of notasDo) {
             const v = lerNota($(`[data-nota="${c}"]`, d).value);
 
             if (Number.isNaN(v)) {

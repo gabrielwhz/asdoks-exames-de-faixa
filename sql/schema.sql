@@ -88,6 +88,9 @@ create table if not exists public.baterias (
               check (status in ('preparando','em_andamento','pausada','finalizada')),
   -- fase atual do rodízio: kihon (rodada 1), kata (rodada 2), kumite (rodada 3)
   fase        text not null default 'kihon' check (fase in ('kihon','kata','kumite')),
+  -- notas que esta bateria avalia, na ordem do rodízio (ex.: faixa branca sem kumite)
+  notas       text[] not null default array['kihon','kata','kumite']
+              check (notas <@ array['kihon','kata','kumite'] and cardinality(notas) > 0),
   iniciada_em    timestamptz,
   finalizada_em  timestamptz,
   created_at  timestamptz not null default now()
@@ -140,6 +143,7 @@ create index if not exists notas_exame_idx on public.notas (exame_id);
 
 -- Atualização de quem já rodou uma versão anterior deste arquivo
 alter table public.baterias add column if not exists fase text not null default 'kihon';
+alter table public.baterias add column if not exists notas text[] not null default array['kihon','kata','kumite'];
 alter table public.baterias drop column if exists liberadas;
 alter table public.notas add column if not exists kihon_por uuid references auth.users(id) on delete set null;
 alter table public.notas add column if not exists kata_por uuid references auth.users(id) on delete set null;
@@ -160,6 +164,18 @@ create table if not exists public.resultados (
   calculado_em  timestamptz not null default now()
 );
 create index if not exists resultados_exame_idx on public.resultados (exame_id);
+
+-- Confirmação do avaliador: "preenchi todas as notas desta fase na minha mesa".
+create table if not exists public.confirmacoes (
+  mesa_id         uuid not null references public.mesas(id) on delete cascade,
+  fase            text not null check (fase in ('kihon','kata','kumite')),
+  bateria_id      uuid not null references public.baterias(id) on delete cascade,
+  exame_id        uuid not null references public.exames(id) on delete cascade,
+  confirmado_por  uuid references auth.users(id) on delete set null,
+  confirmado_em   timestamptz not null default now(),
+  primary key (mesa_id, fase)
+);
+create index if not exists confirmacoes_exame_idx on public.confirmacoes (exame_id);
 
 -- ---------------------------------------------------------------------
 -- FUNÇÕES DE PERMISSÃO
@@ -187,7 +203,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare
   a public.atletas; b public.baterias; e public.exames; n public.notas;
   v_soma numeric := 0; v_qtd int := 0; v_falta boolean := false;
-  v_val numeric; v_comp text; v_media numeric; v_sit text;
+  v_val numeric; v_comp text; v_media numeric; v_sit text; v_usadas text[] := '{}';
 begin
   select * into a from public.atletas where id = p_atleta;
   if not found then return; end if;
@@ -205,6 +221,11 @@ begin
   select * into n from public.notas where atleta_id = p_atleta;
 
   foreach v_comp in array e.componentes loop
+    -- nota que a bateria não avalia (ex.: kumite na faixa branca) fica fora da média
+    if v_comp <> 'teorica' and not (v_comp = any (b.notas)) then
+      continue;
+    end if;
+    v_usadas := v_usadas || v_comp;
     v_val := case v_comp
       when 'kihon' then n.kihon
       when 'kata' then n.kata
@@ -231,7 +252,7 @@ begin
   insert into public.resultados (atleta_id, exame_id, bateria_id, kihon, kata, kumite, teorica,
                                  componentes, media_minima, media, situacao, calculado_em)
   values (a.id, a.exame_id, a.bateria_id, n.kihon, n.kata, n.kumite, a.nota_teorica,
-          e.componentes, e.media_minima, v_media, v_sit, now())
+          v_usadas, e.media_minima, v_media, v_sit, now())
   on conflict (atleta_id) do update set
     exame_id = excluded.exame_id, bateria_id = excluded.bateria_id,
     kihon = excluded.kihon, kata = excluded.kata, kumite = excluded.kumite, teorica = excluded.teorica,
@@ -332,10 +353,63 @@ drop trigger if exists nota_depois on public.notas;
 create trigger nota_depois after insert or update on public.notas
   for each row execute function public.trg_nota_depois();
 
--- Mudou o status da bateria: guarda horários e (re)calcula os resultados.
-create or replace function public.trg_bateria_antes()
-returns trigger language plpgsql as $$
+-- Mesas que ainda não confirmaram as notas de uma fase (só conta mesa com atleta presente).
+create or replace function public.pendencias_fase(p_bateria uuid, p_fase text)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare r record; v text := '';
 begin
+  for r in select m.id, m.numero, coalesce(nullif(mb.nome, ''), 'sem avaliador') as quem
+           from public.mesas m
+           left join public.exame_membros mb on mb.exame_id = m.exame_id and mb.user_id = m.examinador_id
+           where m.bateria_id = p_bateria order by m.numero, m.created_at loop
+    if exists (select 1 from public.atletas a
+               where a.bateria_id = p_bateria and not a.faltou and public.mesa_atual(a.id) = r.id)
+       and not exists (select 1 from public.confirmacoes c where c.mesa_id = r.id and c.fase = p_fase) then
+      v := v || case when v = '' then '' else ', ' end || 'Mesa ' || r.numero || ' (' || r.quem || ')';
+    end if;
+  end loop;
+  return v;
+end $$;
+
+-- Mudou a bateria: guarda horários, mantém a fase válida e só deixa girar/finalizar
+-- depois que todos os avaliadores confirmaram a fase atual.
+create or replace function public.trg_bateria_antes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_pend text; v_ini int; v_fim int;
+begin
+  if new.notas is distinct from old.notas then
+    new.notas := array(select f from unnest(array['kihon','kata','kumite']) f where f = any (new.notas));
+  end if;
+  if not (new.fase = any (new.notas)) then
+    new.fase := new.notas[1];
+  end if;
+
+  if old.status in ('em_andamento','pausada') then
+    v_ini := array_position(old.notas, old.fase);
+    v_fim := array_position(new.notas, new.fase);
+
+    -- avançar de fase
+    if new.fase is distinct from old.fase and v_fim > v_ini and new.status <> 'finalizada' then
+      v_pend := public.pendencias_fase(old.id, old.fase);
+      if v_pend <> '' then
+        raise exception 'Ainda faltam confirmações de %: %.',
+          case old.fase when 'kihon' then 'Kihon' when 'kata' then 'Katá' else 'Kumitê' end, v_pend;
+      end if;
+    end if;
+
+    -- finalizar
+    if new.status = 'finalizada' then
+      if old.fase is distinct from old.notas[array_length(old.notas, 1)] then
+        raise exception 'Só dá para finalizar na última fase da bateria.';
+      end if;
+      v_pend := public.pendencias_fase(old.id, old.fase);
+      if v_pend <> '' then
+        raise exception 'Ainda faltam confirmações de %: %.',
+          case old.fase when 'kihon' then 'Kihon' when 'kata' then 'Katá' else 'Kumitê' end, v_pend;
+      end if;
+    end if;
+  end if;
+
   if new.status is distinct from old.status then
     if new.status = 'em_andamento' and old.status = 'preparando' then new.iniciada_em := now(); end if;
     if new.status = 'finalizada' then new.finalizada_em := now(); end if;
@@ -352,7 +426,8 @@ create or replace function public.trg_bateria_depois()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare r record;
 begin
-  if new.status is distinct from old.status and (new.status = 'finalizada' or old.status = 'finalizada') then
+  if (new.status is distinct from old.status and (new.status = 'finalizada' or old.status = 'finalizada'))
+     or (new.status = 'finalizada' and new.notas is distinct from old.notas) then
     for r in select id from public.atletas where bateria_id = new.id loop
       perform public.recalcular_resultado(r.id);
     end loop;
@@ -390,6 +465,8 @@ grant select, insert, update, delete on
   public.profiles, public.exames, public.exame_membros, public.exame_convites,
   public.baterias, public.mesas, public.atletas, public.notas, public.resultados
   to authenticated;
+grant select on public.confirmacoes to authenticated;
+revoke all on public.confirmacoes from anon;
 revoke all on
   public.profiles, public.exames, public.exame_membros, public.exame_convites,
   public.baterias, public.mesas, public.atletas, public.notas, public.resultados
@@ -408,6 +485,7 @@ alter table public.mesas          enable row level security;
 alter table public.atletas        enable row level security;
 alter table public.notas          enable row level security;
 alter table public.resultados     enable row level security;
+alter table public.confirmacoes   enable row level security;
 
 drop policy if exists perfis_sel on public.profiles;
 drop policy if exists perfis_upd on public.profiles;
@@ -460,6 +538,9 @@ create policy atletas_del on public.atletas for delete using (public.e_mestre(ex
 drop policy if exists notas_sel on public.notas;
 create policy notas_sel on public.notas for select using (public.e_membro(exame_id));
 
+drop policy if exists confirmacoes_sel on public.confirmacoes;
+create policy confirmacoes_sel on public.confirmacoes for select using (public.e_membro(exame_id));
+
 drop policy if exists resultados_sel on public.resultados;
 create policy resultados_sel on public.resultados for select using (public.e_membro(exame_id));
 
@@ -480,7 +561,7 @@ begin
   v_n := coalesce(array_length(v_mesas, 1), 0);
   v_pos := array_position(v_mesas, a.mesa_id);
   if v_n = 0 or v_pos is null then return null; end if;
-  v_rot := array_position(array['kihon','kata','kumite'], b.fase) - 1;
+  v_rot := coalesce(array_position(b.notas, b.fase), 1) - 1;
   return v_mesas[((v_pos - 1 + v_rot) % v_n) + 1];
 end $$;
 
@@ -507,6 +588,13 @@ begin
 
   v_mestre := public.e_mestre(a.exame_id);
 
+  if a.bateria_id is not null then
+    select * into b from public.baterias where id = a.bateria_id;
+    if not (p_campo = any (b.notas)) then
+      raise exception 'Esta bateria não tem nota de %.', v_nome;
+    end if;
+  end if;
+
   if not v_mestre then
     if a.mesa_id is null or a.bateria_id is null then
       raise exception 'Este atleta não está em nenhuma mesa.';
@@ -525,6 +613,9 @@ begin
     select * into m from public.mesas where id = public.mesa_atual(a.id);
     if m.examinador_id is distinct from auth.uid() then
       raise exception 'Este atleta não está na sua mesa nesta fase.';
+    end if;
+    if exists (select 1 from public.confirmacoes c where c.mesa_id = m.id and c.fase = p_campo) then
+      raise exception 'Você já confirmou as notas desta fase. Toque em “Corrigir” para alterar.';
     end if;
     if a.faltou then
       raise exception 'O atleta está marcado como falta.';
@@ -552,7 +643,7 @@ create or replace function public.criar_baterias(p_exame uuid, p_plano jsonb)
 returns int language plpgsql security definer set search_path = public as $$
 declare
   v_ordem int; v_bat jsonb; v_mesa jsonb; v_bid uuid; v_mid uuid; v_num int; v_pos int;
-  v_atl text; v_qtd int := 0;
+  v_atl text; v_qtd int := 0; v_notas text[];
 begin
   if not public.e_mestre(p_exame) then
     raise exception 'Só o professor mestre pode criar baterias.';
@@ -562,8 +653,13 @@ begin
 
   for v_bat in select * from jsonb_array_elements(p_plano) loop
     v_ordem := v_ordem + 1;
-    insert into public.baterias (exame_id, nome, ordem)
-    values (p_exame, coalesce(nullif(trim(v_bat->>'nome'), ''), 'Bateria ' || v_ordem), v_ordem)
+    v_notas := array(select f from unnest(array['kihon','kata','kumite']) f
+                     where v_bat->'notas' is null or (v_bat->'notas') ? f);
+    if cardinality(v_notas) = 0 then
+      raise exception 'Escolha pelo menos uma nota para a bateria.';
+    end if;
+    insert into public.baterias (exame_id, nome, ordem, notas, fase)
+    values (p_exame, coalesce(nullif(trim(v_bat->>'nome'), ''), 'Bateria ' || v_ordem), v_ordem, v_notas, v_notas[1])
     returning id into v_bid;
     v_qtd := v_qtd + 1;
     v_num := 0;
@@ -584,6 +680,59 @@ begin
   end loop;
 
   return v_qtd;
+end $$;
+
+-- Avaliador confirma que preencheu todas as notas da fase atual na mesa dele.
+create or replace function public.confirmar_mesa(p_mesa uuid, p_fase text)
+returns void language plpgsql security definer set search_path = public as $$
+declare m public.mesas; b public.baterias; v_falta text; v_mestre boolean;
+begin
+  select * into m from public.mesas where id = p_mesa;
+  if not found or not public.e_membro(m.exame_id) then
+    raise exception 'Mesa não encontrada.';
+  end if;
+  v_mestre := public.e_mestre(m.exame_id);
+  if not v_mestre and m.examinador_id is distinct from auth.uid() then
+    raise exception 'Esta não é a sua mesa.';
+  end if;
+  select * into b from public.baterias where id = m.bateria_id;
+  if b.status not in ('em_andamento','pausada') or (b.status = 'pausada' and not v_mestre) then
+    raise exception 'A bateria não está em andamento.';
+  end if;
+  if b.fase <> p_fase then
+    raise exception 'A bateria já está em outra fase.';
+  end if;
+
+  select string_agg(a.nome, ', ' order by a.nome) into v_falta
+  from public.atletas a left join public.notas n on n.atleta_id = a.id
+  where a.bateria_id = b.id and not a.faltou and public.mesa_atual(a.id) = m.id
+    and (case p_fase when 'kihon' then n.kihon when 'kata' then n.kata else n.kumite end) is null;
+  if v_falta is not null then
+    raise exception 'Faltam notas de: %.', v_falta;
+  end if;
+
+  insert into public.confirmacoes (mesa_id, fase, bateria_id, exame_id, confirmado_por)
+  values (m.id, p_fase, b.id, m.exame_id, auth.uid())
+  on conflict (mesa_id, fase) do nothing;
+end $$;
+
+-- Desfaz a confirmação (para corrigir uma nota) enquanto a fase não mudou.
+create or replace function public.desfazer_confirmacao(p_mesa uuid, p_fase text)
+returns void language plpgsql security definer set search_path = public as $$
+declare m public.mesas; b public.baterias;
+begin
+  select * into m from public.mesas where id = p_mesa;
+  if not found or not public.e_membro(m.exame_id) then
+    raise exception 'Mesa não encontrada.';
+  end if;
+  if not public.e_mestre(m.exame_id) and m.examinador_id is distinct from auth.uid() then
+    raise exception 'Esta não é a sua mesa.';
+  end if;
+  select * into b from public.baterias where id = m.bateria_id;
+  if b.status = 'finalizada' or b.fase <> p_fase then
+    raise exception 'Esta fase já foi encerrada pelo professor mestre. Peça a ele para corrigir a nota.';
+  end if;
+  delete from public.confirmacoes where mesa_id = m.id and fase = p_fase;
 end $$;
 
 create or replace function public.convidar_professor(p_exame uuid, p_email text)
@@ -654,6 +803,12 @@ grant execute on function public.mesa_atual(uuid) to authenticated;
 grant execute on function public.e_mestre(uuid) to authenticated;
 grant execute on function public.e_membro(uuid) to authenticated;
 grant execute on function public.lancar_nota(uuid, text, numeric) to authenticated;
+revoke all on function public.confirmar_mesa(uuid, text) from public, anon;
+revoke all on function public.desfazer_confirmacao(uuid, text) from public, anon;
+revoke all on function public.pendencias_fase(uuid, text) from public, anon;
+grant execute on function public.confirmar_mesa(uuid, text) to authenticated;
+grant execute on function public.desfazer_confirmacao(uuid, text) to authenticated;
+grant execute on function public.pendencias_fase(uuid, text) to authenticated;
 grant execute on function public.criar_baterias(uuid, jsonb) to authenticated;
 grant execute on function public.convidar_professor(uuid, text) to authenticated;
 grant execute on function public.responder_convite(uuid, boolean) to authenticated;
@@ -668,7 +823,7 @@ begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
     create publication supabase_realtime;
   end if;
-  foreach t in array array['exames','exame_membros','baterias','mesas','atletas','notas','resultados'] loop
+  foreach t in array array['exames','exame_membros','baterias','mesas','atletas','notas','resultados','confirmacoes'] loop
     if not exists (select 1 from pg_publication_tables
                    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);

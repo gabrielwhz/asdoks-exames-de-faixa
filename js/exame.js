@@ -1,6 +1,6 @@
 // Tela do exame: carrega os dados, mantém tudo sincronizado em tempo real e troca as abas.
 
-import { sb, $, $$, esc, toast, erroTexto, ICONE, fmtData, cmpNome, FASES } from "./lib.js";
+import { sb, $, $$, esc, toast, erroTexto, ICONE, fmtData, cmpNome, cmpAtleta } from "./lib.js";
 import { topoHTML, ligarTopo } from "./app.js";
 import * as vFichas from "./v-fichas.js";
 import * as vBaterias from "./v-baterias.js";
@@ -66,6 +66,7 @@ export async function abrirExame(root, G, id, aba, sub) {
     mesas: [],
     notas: {},
     resultados: {},
+    confirmacoes: [],
     ui: {},
     aoVivo: false
   };
@@ -112,21 +113,22 @@ async function carregar(alvo) {
   }
 
   const id = alvo.id;
-  const [ex, mem, atl, bat, mes, nts, res] = await Promise.all([
+  const [ex, mem, atl, bat, mes, nts, res, conf] = await Promise.all([
     sb.from("exames").select("*").eq("id", id).maybeSingle(),
     sb.from("exame_membros").select("*").eq("exame_id", id),
     sb.from("atletas").select("*").eq("exame_id", id),
     sb.from("baterias").select("*").eq("exame_id", id).order("ordem"),
     sb.from("mesas").select("*").eq("exame_id", id).order("numero"),
     sb.from("notas").select("*").eq("exame_id", id),
-    sb.from("resultados").select("*").eq("exame_id", id)
+    sb.from("resultados").select("*").eq("exame_id", id),
+    sb.from("confirmacoes").select("*").eq("exame_id", id)
   ]);
 
   if (X !== alvo) {
     return false;
   }
 
-  const erro = [ex, mem, atl, bat, mes, nts, res].find(r => r.error);
+  const erro = [ex, mem, atl, bat, mes, nts, res, conf].find(r => r.error);
 
   if (erro) {
     if (!alvo.ex) {
@@ -149,11 +151,12 @@ async function carregar(alvo) {
   alvo.ex = ex.data;
   alvo.mestre = ex.data.owner_id === alvo.me;
   alvo.membros = mem.data.sort((a, b) => (a.papel === "mestre" ? -1 : b.papel === "mestre" ? 1 : cmpNome(a.nome, b.nome)));
-  alvo.atletas = atl.data.sort((a, b) => cmpNome(a.nome, b.nome));
+  alvo.atletas = atl.data.sort(cmpAtleta);
   alvo.baterias = bat.data;
   alvo.mesas = mes.data;
   alvo.notas = Object.fromEntries(nts.data.map(n => [n.atleta_id, n]));
   alvo.resultados = Object.fromEntries(res.data.map(r => [r.atleta_id, r]));
+  alvo.confirmacoes = conf.data;
 
   if (alvo.mestre) {
     const cv = await sb.from("exame_convites").select("*").eq("exame_id", id).order("created_at", { ascending: false });
@@ -183,7 +186,7 @@ function conectar() {
 
   let canal = sb.channel(`exame-${alvo.id}`, { config: { broadcast: { self: false } } });
 
-  ["atletas", "baterias", "mesas", "notas", "resultados", "exame_membros"].forEach(t => {
+  ["atletas", "baterias", "mesas", "notas", "resultados", "exame_membros", "confirmacoes"].forEach(t => {
     canal = canal.on("postgres_changes", { event: "*", schema: "public", table: t, filter: `exame_id=eq.${alvo.id}` }, agendar);
   });
 
@@ -257,7 +260,7 @@ export const mesasDaBateria = (bid, x = X) => x.mesas.filter(m => m.bateria_id =
   .sort((a, b) => a.numero - b.numero || String(a.created_at).localeCompare(String(b.created_at)));
 
 // Grupo = atletas que começam juntos numa mesa (mesa_id é a mesa do Kihon).
-export const atletasDoGrupo = (mid, x = X) => x.atletas.filter(a => a.mesa_id === mid).sort((a, b) => a.ordem - b.ordem || cmpNome(a.nome, b.nome));
+export const atletasDoGrupo = (mid, x = X) => x.atletas.filter(a => a.mesa_id === mid).sort(cmpAtleta);
 export const atletasDaMesa = atletasDoGrupo;
 
 // Mesa em que um grupo está numa fase: anda uma mesa a cada giro (mesmo cálculo do banco).
@@ -270,8 +273,9 @@ export function mesaNaFase(mesaGrupo, fase, x = X) {
 
   const ms = mesasDaBateria(m.bateria_id, x);
   const i = ms.findIndex(q => q.id === m.id);
+  const rot = Math.max(0, bateriaDe(m.bateria_id, x).notas.indexOf(fase));
 
-  return ms[(i + FASES.indexOf(fase)) % ms.length];
+  return ms[(i + rot) % ms.length];
 }
 
 // Qual grupo (mesa de origem) está numa mesa durante uma fase.
@@ -286,7 +290,25 @@ export function grupoNaMesa(mesaId, fase, x = X) {
   const i = ms.findIndex(q => q.id === m.id);
   const n = ms.length;
 
-  return ms[((i - FASES.indexOf(fase)) % n + n) % n];
+  const rot = Math.max(0, bateriaDe(m.bateria_id, x).notas.indexOf(fase));
+
+  return ms[((i - rot) % n + n) % n];
+}
+
+// Atletas que estão numa mesa agora (grupo da fase atual).
+export function atletasNaMesaAgora(mesaId, x = X) {
+  const m = mesaDe(mesaId, x);
+  const b = m && bateriaDe(m.bateria_id, x);
+  const g = b ? grupoNaMesa(m.id, b.fase, x) : null;
+
+  return g ? atletasDoGrupo(g.id, x) : [];
+}
+
+export const confirmado = (mesaId, fase, x = X) => x.confirmacoes.some(c => c.mesa_id === mesaId && c.fase === fase);
+
+// Mesas que ainda precisam confirmar a fase atual (mesmo critério do banco: mesa com atleta presente).
+export function pendentes(b, x = X) {
+  return mesasDaBateria(b.id, x).filter(m => atletasNaMesaAgora(m.id, x).some(a => !a.faltou) && !confirmado(m.id, b.fase, x));
 }
 
 export function mesaAtual(a, x = X) {
@@ -317,9 +339,11 @@ export const statusHTML = s => `<span class="chip ${STATUS[s]?.c || ""}">${STATU
 
 // ---------------------------------------------------------------- desenho da tela
 
+const abasDe = x => x.mestre ? ABAS : ABAS.filter(a => a.k !== "baterias");
+
 function montarShell() {
   X.root.innerHTML = `<div id="topoEx"></div>
-    <nav class="bnav" aria-label="Seções do exame">${ABAS.map(a => `<a href="#/exame/${X.id}/${a.k}" data-aba="${a.k}">${a.ic}<span>${a.nome}</span><i class="ponto" hidden></i></a>`).join("")}</nav>
+    <nav class="bnav" aria-label="Seções do exame">${abasDe(X).map(a => `<a href="#/exame/${X.id}/${a.k}" data-aba="${a.k}">${a.ic}<span>${a.nome}</span><i class="ponto" hidden></i></a>`).join("")}</nav>
     <main class="pagina com-nav" id="conteudo"></main>`;
 }
 
@@ -328,7 +352,7 @@ function render(trocouAba = false) {
     return;
   }
 
-  const aba = ABAS.find(a => a.k === X.aba) || ABAS[0];
+  const aba = abasDe(X).find(a => a.k === X.aba) || abasDe(X)[0];
 
   X.aba = aba.k;
   document.title = `${X.ex.nome} — Exame de Faixa`;

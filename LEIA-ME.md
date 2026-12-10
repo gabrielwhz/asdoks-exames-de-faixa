@@ -54,30 +54,26 @@ Ele abre em tela cheia, com ícone próprio.
 
 ## Como funciona no dia do exame
 
-1. **Mestre** cria o exame (aba inicial → *Criar exame*) e define a regra da média (quais notas entram e a média mínima).
+1. **Mestre** cria o exame e define a regra da média (quais notas entram e a média mínima).
 2. **Mestre** convida os professores pelo e-mail da conta deles (aba **Exame**). Eles aceitam na tela inicial.
-3. **Todos** cadastram seus alunos na aba **Atletas**: nome completo, idade, graduação, nota da prova teórica e professor (vem com o nome da conta, com opção de *alterar*).
-4. **Mestre** abre **Baterias → Gerar baterias**:
-   - marca **quais graduações** entram nesta bateria (ex.: Amarela e Laranja juntas);
-   - define **quantos atletas** cabem na bateria (se os atletas marcados passarem do limite, o sistema cria mais de uma bateria, com tamanhos equilibrados);
+3. **Todos** cadastram seus alunos na aba **Atletas**: nome completo, idade, graduação (lista; Verde e Roxa pedem também o estágio: lisa, I, II ou III), nota da prova teórica e professor (vem com o nome da conta, com opção de *alterar*). As listas aparecem sempre por graduação e depois por nome. O botão **Baixar PDF** gera a lista.
+4. **Mestre** abre **Baterias → Gerar baterias** (só o mestre vê essa aba):
+   - marca quais **graduações** entram na bateria;
+   - marca quais **notas** a bateria avalia (ex.: faixa branca sem Kumitê);
+   - define quantos **atletas** cabem na bateria;
    - marca os **avaliadores** (cada um fica numa mesa fixa).
-   Os grupos são calculados sozinhos: atletas da bateria ÷ avaliadores (ex.: 50 ÷ 10 = grupos de 5). Confere a prévia, cria, e repete para as outras graduações.
-5. **Mestre** abre a bateria e toca em **Iniciar**. Rodada 1: **Kihon** — cada grupo está na sua mesa e todos os grupos são avaliados ao mesmo tempo.
-6. **Examinadores** abrem a aba **Fichas**: aparece o grupo que está na mesa deles e só o campo da nota da rodada atual. Digitam e passam para o próximo atleta; a nota é salva e aparece para todos.
-7. **Mestre** toca em **Girar grupos → Katá**: todos os grupos andam uma mesa (o Grupo 1 vai para a Mesa 2, o Grupo 2 para a Mesa 3… e o último volta para a Mesa 1). As fichas de todos os celulares trocam sozinhas. Depois, **Girar grupos → Kumitê**. Assim cada atleta é avaliado por 3 examinadores diferentes (com 3 mesas ou mais).
-8. **Mestre** controla ao vivo:
-   - pausa e retoma (pausada, ninguém lança nota);
-   - volta uma rodada, se girou cedo demais;
-   - toca num atleta para trocar de grupo, marcar falta ou corrigir qualquer nota (aparece quem deu cada nota);
-   - troca o examinador de uma mesa.
-   A tabela **Rodízio** mostra em que mesa e com qual examinador cada grupo fica em cada rodada.
-9. **Mestre** toca em **Finalizar bateria**: o sistema calcula as médias e mostra aprovados e reprovados na aba **Resultados**, para todos os professores. Se uma nota for corrigida depois, o resultado é recalculado sozinho. *Reabrir* volta a bateria para lançamento.
+   Os grupos são calculados sozinhos: atletas ÷ avaliadores. Confere a prévia, cria, e repete para as outras graduações.
+5. **Mestre** abre a bateria e toca em **Iniciar**. Rodada 1: cada grupo está na sua mesa.
+6. **Avaliadores** abrem **Fichas**: aparece o grupo que está na mesa deles e só a nota da rodada atual. O campo aceita só números de 0 a 10 (com vírgula). Depois de preencher todos, tocam em **Confirmar notas**. Se errarem, tocam em **Corrigir** antes do giro.
+7. **Mestre** só consegue **Girar grupos** quando todas as mesas confirmaram. Na última rodada aparece **Finalizar bateria**, que também exige todas as confirmações. Se o celular de um avaliador falhar, o mestre pode usar **Confirmar pela mesa**.
+8. **Mestre** também pode pausar, voltar uma rodada, trocar avaliador, trocar atleta de grupo, marcar falta e corrigir qualquer nota. **Apagar uma bateria pede a senha da conta do mestre.**
+9. Ao finalizar, as médias aparecem em **Resultados** para todos (média só com as notas daquela bateria + teórica). O botão **Baixar PDF** gera o resultado.
 
 O indicador **AO VIVO** no topo mostra que o aparelho está recebendo as mudanças na hora. Se a internet cair, ele vira *offline* e volta a sincronizar sozinho.
 
 ## Personalizar
 
-- **Faixas e cores:** `js/config.js` (lista `FAIXAS`, na ordem do exame).
+- **Faixas e cores:** `js/config.js` (lista `FAIXAS`, na ordem do exame; estágios escritos como "Verde I", "Verde II"…).
 - **Nome do app:** `APP_NOME` em `js/config.js` e o `<title>` do `index.html`.
 
 ## Bom saber

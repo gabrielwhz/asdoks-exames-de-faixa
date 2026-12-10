@@ -1,6 +1,7 @@
 // Aba "Atletas": cadastro e lista.
 
-import { sb, $, $$, esc, norm, toast, erroTexto, confirmar, comBotao, faixaHTML, listaFaixasHTML, lerNota, fmtNota, ICONE } from "./lib.js";
+import { sb, $, $$, esc, norm, toast, erroTexto, confirmar, comBotao, faixaHTML, lerNota, fmtNota, ICONE, FAIXAS_BASE, estagiosDe, separarFaixa, fmtData } from "./lib.js";
+import { baixarPDF } from "./pdf.js";
 import { bateriaDe, mesaDe, mesasDaBateria } from "./exame.js";
 
 const podeEditar = (X, a) => X.mestre || a.created_by === X.me;
@@ -14,18 +15,29 @@ export function render(X, el) {
   }
 
   const prof = edit ? (edit.professor_nome || "") : ui.ult.professor;
+  const gAtual = separarFaixa(edit ? edit.graduacao : ui.ult.graduacao);
+  const est = estagiosDe(gAtual.base);
   const profLivre = ui.profLivre || !!edit;
 
   el.innerHTML = `<div class="cabeca"><div><h1>Atletas</h1><p class="mut">${X.mestre ? "Todos os atletas do exame." : "Cadastre seus alunos. Todos os professores veem a lista."}</p></div></div>
     <form class="cartao pilha" id="fAtl" novalidate>
       <h2>${edit ? "Editar atleta" : "Cadastrar atleta"}</h2>
       <label class="campo">Nome completo<input data-k="atl:nome" name="nome" maxlength="120" autocomplete="off" value="${esc(edit ? edit.nome : "")}"></label>
-      <div class="grade3">
+      <div class="grade-auto">
         <label class="campo">Idade<input data-k="atl:idade" name="idade" type="number" min="0" max="120" inputmode="numeric" value="${edit && edit.idade != null ? edit.idade : ""}"></label>
-        <label class="campo">Graduação atual<input data-k="atl:grad" name="graduacao" list="faixasLista" maxlength="40" autocomplete="off" value="${esc(edit ? (edit.graduacao || "") : ui.ult.graduacao)}"></label>
-        <label class="campo">Nota da prova teórica<input data-k="atl:teorica" name="teorica" inputmode="decimal" placeholder="0 a 10" value="${edit ? fmtNota(edit.nota_teorica) : ""}"></label>
+        <label class="campo">Graduação atual
+          <select data-k="atl:grad" name="graduacao">
+            <option value="">Selecione…</option>
+            ${FAIXAS_BASE.map(f => `<option value="${esc(f)}" ${f === gAtual.base ? "selected" : ""}>${esc(f)}</option>`).join("")}
+            ${gAtual.base && !FAIXAS_BASE.includes(gAtual.base) ? `<option value="${esc(gAtual.base)}" selected>${esc(gAtual.base)}</option>` : ""}
+          </select></label>
+        <label class="campo" id="estBox" ${est.length ? "" : "hidden"}>Estágio
+          <select data-k="atl:est" name="estagio">
+            <option value="">Lisa</option>
+            ${["I", "II", "III"].map(e => `<option value="${e}" ${e === gAtual.estagio ? "selected" : ""}>${e}</option>`).join("")}
+          </select></label>
+        <label class="campo">Nota da prova teórica<input data-k="atl:teorica" name="teorica" class="so-nota" inputmode="decimal" placeholder="0 a 10" value="${edit ? fmtNota(edit.nota_teorica) : ""}"></label>
       </div>
-      <datalist id="faixasLista">${listaFaixasHTML()}</datalist>
       <div class="campo">Professor
         ${profLivre
           ? `<input data-k="atl:prof" name="professor" maxlength="120" autocomplete="off" value="${esc(prof)}">`
@@ -43,13 +55,32 @@ export function render(X, el) {
           <button type="button" data-meus="0" aria-selected="${!ui.meus}">Todos</button>
           <button type="button" data-meus="1" aria-selected="${ui.meus}">Meus</button>
         </div>
-        <button type="button" class="btn alt peq nao-imprime" onclick="window.print()">${ICONE.imprimir} Imprimir</button>
+        <button type="button" class="btn alt peq" id="atlPdf">${ICONE.baixar} Baixar PDF</button>
       </div>
       <input type="search" id="atlBusca" class="nao-imprime" placeholder="Buscar por nome, professor ou faixa" value="${esc(ui.busca)}" aria-label="Buscar atleta">
       <div id="atlLista"></div>
     </section>`;
 
   const f = $("#fAtl", el);
+
+  // Verde e Roxa têm estágios (lisa, I, II, III)
+  const verEstagio = () => {
+    const tem = estagiosDe(f.graduacao.value).length > 0;
+
+    $("#estBox", el).hidden = !tem;
+
+    if (!tem) {
+      f.estagio.value = "";
+    }
+  };
+
+  f.graduacao.addEventListener("change", () => {
+    f.estagio.value = "";
+    verEstagio();
+  });
+  f.graduacao.addEventListener("restaurado", verEstagio);
+
+  $("#atlPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfAtletas(X));
 
   f.addEventListener("submit", e => {
     e.preventDefault();
@@ -153,7 +184,7 @@ async function salvar(X, f, el) {
   const ui = X.ui.atl;
   const nome = f.nome.value.trim().replace(/\s+/g, " ");
   const idade = f.idade.value === "" ? null : parseInt(f.idade.value, 10);
-  const graduacao = f.graduacao.value.trim();
+  const graduacao = (f.graduacao.value + (f.estagio.value && estagiosDe(f.graduacao.value).length ? " " + f.estagio.value : "")).trim();
   const teorica = lerNota(f.teorica.value);
   const professor = (f.professor ? f.professor.value : ui.ult.professor).trim();
 
@@ -171,7 +202,7 @@ async function salvar(X, f, el) {
   }
 
   if (!graduacao) {
-    return falta("graduacao", "Informe a graduação atual do atleta.");
+    return falta("graduacao", "Selecione a graduação atual do atleta.");
   }
 
   if (Number.isNaN(teorica)) {
@@ -241,4 +272,34 @@ async function remover(X, id, el) {
   await X.recarregar();
   X.avisar();
   X.render();
+}
+
+function pdfAtletas(X) {
+  const ui = X.ui.atl;
+  const q = norm(ui.busca);
+  const base = ui.meus ? X.atletas.filter(a => a.created_by === X.me) : X.atletas;
+  const lista = base.filter(a => !q || norm(a.nome).includes(q) || norm(a.professor_nome).includes(q) || norm(a.graduacao).includes(q));
+
+  if (!lista.length) {
+    return toast("Não há atletas na lista para gerar o PDF.", "erro");
+  }
+
+  const onde = a => {
+    const b = bateriaDe(a.bateria_id), m = mesaDe(a.mesa_id);
+    const g = m ? mesasDaBateria(m.bateria_id).findIndex(x => x.id === m.id) + 1 : 0;
+
+    return b ? `${b.nome}${g ? ` - Grupo ${g}` : ""}` : "Sem bateria";
+  };
+
+  return baixarPDF({
+    titulo: X.ex.nome,
+    subtitulo: [X.ex.data ? fmtData(X.ex.data) : "", X.ex.local, ui.meus ? `Atletas de ${X.perfil.nome}` : "Todos os atletas"].filter(Boolean).join(" - "),
+    resumo: `${lista.length} atleta(s)`,
+    arquivo: `Atletas - ${X.ex.nome}`,
+    secoes: [{
+      colunas: ["#", "Nome", "Graduação", "Idade", "Teórica", "Professor", "Bateria"],
+      linhas: lista.map((a, i) => [i + 1, a.nome, a.graduacao || "-", a.idade ?? "-", a.nota_teorica != null ? fmtNota(a.nota_teorica) : "-", a.professor_nome || "-", onde(a)]),
+      estilos: { 0: { cellWidth: 9 }, 3: { halign: "center" }, 4: { halign: "center" } }
+    }]
+  });
 }

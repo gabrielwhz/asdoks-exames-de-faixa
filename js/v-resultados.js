@@ -1,7 +1,8 @@
 // Aba "Resultados": médias calculadas ao finalizar cada bateria, visíveis para todos.
 
-import { $, $$, esc, norm, cmpNome, faixaHTML, fmtNota, COMP, regraTexto, ICONE, fmtData } from "./lib.js";
+import { $, esc, norm, cmpNome, cmpAtleta, faixaHTML, fmtNota, COMP, regraTexto, ICONE, fmtData, comBotao, toast } from "./lib.js";
 import { atletasDaBateria } from "./exame.js";
+import { baixarPDF } from "./pdf.js";
 
 const SIT = {
   aprovado: { t: "Aprovado", c: "verde" },
@@ -9,6 +10,19 @@ const SIT = {
   faltou: { t: "Faltou", c: "" },
   incompleto: { t: "Notas faltando", c: "ouro" }
 };
+
+// Notas que entram na média desta bateria (as da bateria + teórica, se o exame usa).
+const compsDa = (X, b) => X.ex.componentes.filter(c => c === "teorica" || b.notas.includes(c));
+const colunasDa = b => [...b.notas, "teorica"];
+
+function linhasFiltradas(X, b) {
+  const ui = X.ui.res;
+  const q = norm(ui.busca);
+
+  return atletasDaBateria(b.id)
+    .filter(a => (!ui.prof || a.professor_nome === ui.prof) && (!q || norm(a.nome).includes(q)))
+    .sort(cmpAtleta);
+}
 
 export function render(X, el) {
   const ui = X.ui.res || (X.ui.res = { prof: "", busca: "" });
@@ -18,17 +32,16 @@ export function render(X, el) {
   const conta = s => todos.filter(r => r.situacao === s).length;
   const profs = [...new Set(X.atletas.map(a => a.professor_nome || ""))].filter(Boolean).sort(cmpNome);
 
-  el.innerHTML = `<div class="so-imprime"><h1>${esc(X.ex.nome)}</h1><p>${esc([X.ex.data ? fmtData(X.ex.data) : "", X.ex.local].filter(Boolean).join(" · "))}</p></div>
-    <div class="cabeca"><div><h1>Resultados</h1><p class="mut">${esc(regraTexto(X.ex))}</p></div>
-      <button type="button" class="btn alt nao-imprime" onclick="window.print()">${ICONE.imprimir} Imprimir / PDF</button></div>
+  el.innerHTML = `<div class="cabeca"><div><h1>Resultados</h1><p class="mut">${esc(regraTexto(X.ex))}</p></div>
+      ${fin.length ? `<button type="button" class="btn alt" id="rPdf">${ICONE.baixar} Baixar PDF</button>` : ""}</div>
     <div class="placar">
       <div class="cartao num-card verde"><b>${conta("aprovado")}</b><span>Aprovados</span></div>
       <div class="cartao num-card verm"><b>${conta("reprovado")}</b><span>Reprovados</span></div>
       <div class="cartao num-card"><b>${conta("faltou")}</b><span>Faltas</span></div>
       <div class="cartao num-card ouro"><b>${conta("incompleto")}</b><span>Notas faltando</span></div>
     </div>
-    ${pend.length ? `<p class="mut nao-imprime">Aguardando finalizar: ${pend.map(b => esc(b.nome)).join(", ")}.</p>` : ""}
-    ${fin.length ? `<div class="linha quebra nao-imprime filtros">
+    ${pend.length ? `<p class="mut">Aguardando finalizar: ${pend.map(b => esc(b.nome)).join(", ")}.</p>` : ""}
+    ${fin.length ? `<div class="linha quebra filtros">
         <input type="search" id="rBusca" class="cresce" placeholder="Buscar atleta" value="${esc(ui.busca)}" aria-label="Buscar atleta">
         <select id="rProf" aria-label="Filtrar por professor"><option value="">Todos os professores</option>
           ${profs.map(p => `<option ${p === ui.prof ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
@@ -40,27 +53,26 @@ export function render(X, el) {
   }
 
   const pintar = () => {
-    const q = norm(ui.busca);
-
     $("#rTabelas", el).innerHTML = fin.map(b => {
-      const linhas = atletasDaBateria(b.id)
-        .filter(a => (!ui.prof || a.professor_nome === ui.prof) && (!q || norm(a.nome).includes(q)))
-        .sort((a, c) => cmpNome(a.nome, c.nome));
+      const linhas = linhasFiltradas(X, b);
+      const cols = colunasDa(b);
+      const comps = compsDa(X, b);
 
       if (!linhas.length) {
         return "";
       }
 
       return `<section class="cartao tabela-res"><h2>${esc(b.nome)}</h2>
+        <p class="mut peq">Média = (${comps.map(c => COMP[c]).join(" + ")}) ÷ ${comps.length}</p>
         <div class="rolagem"><table class="tab">
-          <thead><tr><th>Atleta</th><th>Professor</th>${Object.keys(COMP).map(c => `<th class="n ${X.ex.componentes.includes(c) ? "" : "fora"}">${COMP[c]}</th>`).join("")}<th class="n">Média</th><th>Situação</th></tr></thead>
+          <thead><tr><th>Atleta</th><th>Professor</th>${cols.map(c => `<th class="n ${comps.includes(c) ? "" : "fora"}">${COMP[c]}</th>`).join("")}<th class="n">Média</th><th>Situação</th></tr></thead>
           <tbody>${linhas.map(a => {
             const r = X.resultados[a.id];
             const s = SIT[r?.situacao] || { t: "—", c: "" };
 
             return `<tr><td><b>${esc(a.nome)}</b><div class="meta">${faixaHTML(a.graduacao)}</div></td>
               <td>${esc(a.professor_nome || "—")}</td>
-              ${Object.keys(COMP).map(c => `<td class="n ${X.ex.componentes.includes(c) ? "" : "fora"}">${r && r[c] != null ? fmtNota(r[c]) : "—"}</td>`).join("")}
+              ${cols.map(c => `<td class="n ${comps.includes(c) ? "" : "fora"}">${r && r[c] != null ? fmtNota(r[c]) : "—"}</td>`).join("")}
               <td class="n"><b>${r && r.media != null ? fmtNota(r.media) : "—"}</b></td>
               <td><span class="chip ${s.c}">${s.t}</span></td></tr>`;
           }).join("")}</tbody></table></div></section>`;
@@ -77,5 +89,47 @@ export function render(X, el) {
     pintar();
   };
 
+  $("#rPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfResultados(X, fin));
+
   pintar();
+}
+
+function pdfResultados(X, fin) {
+  const ui = X.ui.res;
+  const secoes = fin.map(b => {
+    const cols = colunasDa(b);
+    const comps = compsDa(X, b);
+    const linhas = linhasFiltradas(X, b).map(a => {
+      const r = X.resultados[a.id];
+
+      return [a.nome, a.graduacao || "-", a.professor_nome || "-",
+        ...cols.map(c => r && r[c] != null ? fmtNota(r[c]) : "-"),
+        r && r.media != null ? fmtNota(r.media) : "-",
+        (SIT[r?.situacao] || { t: "-" }).t];
+    });
+
+    return {
+      titulo: `${b.nome}  (média = ${comps.map(c => COMP[c]).join(" + ")} / ${comps.length})`,
+      colunas: ["Atleta", "Graduação", "Professor", ...cols.map(c => COMP[c]), "Média", "Situação"],
+      linhas,
+      estilos: Object.fromEntries([...cols.map((_, i) => [3 + i, { halign: "center" }]), [3 + cols.length, { halign: "center", fontStyle: "bold" }]]),
+      destaque: (linha, col) => col === linha.length - 1 ? (linha[col] === "Aprovado" ? [30, 138, 85] : linha[col] === "Reprovado" ? [200, 35, 47] : null) : null
+    };
+  }).filter(s => s.linhas.length);
+
+  if (!secoes.length) {
+    return toast("Nenhum atleta encontrado com esse filtro.", "erro");
+  }
+
+  const todos = secoes.flatMap(s => s.linhas);
+  const qtd = t => todos.filter(l => l[l.length - 1] === t).length;
+
+  return baixarPDF({
+    titulo: `${X.ex.nome} - Resultados`,
+    subtitulo: [X.ex.data ? fmtData(X.ex.data) : "", X.ex.local, ui.prof ? `Professor: ${ui.prof}` : ""].filter(Boolean).join(" - "),
+    resumo: `Aprovados: ${qtd("Aprovado")}   Reprovados: ${qtd("Reprovado")}   Faltas: ${qtd("Faltou")}   Notas faltando: ${qtd("Notas faltando")}   (mínima ${fmtNota(X.ex.media_minima)})`,
+    arquivo: `Resultados - ${X.ex.nome}`,
+    paisagem: true,
+    secoes
+  });
 }

@@ -1,8 +1,8 @@
 // Aba "Fichas": o examinador lança a nota da fase atual para o grupo que está na mesa dele agora.
 // Quando o mestre gira os grupos, a ficha troca sozinha para o próximo grupo e a próxima nota.
 
-import { sb, $$, esc, toast, erroTexto, faixaHTML, COMP, FASES, lerNota, fmtNota, ICONE } from "./lib.js";
-import { minhasMesasAtivas, bateriaDe, mesasDaBateria, atletasDoGrupo, grupoNaMesa, statusHTML } from "./exame.js";
+import { sb, $$, esc, toast, erroTexto, faixaHTML, COMP, lerNota, fmtNota, ICONE, comBotao, confirmar } from "./lib.js";
+import { minhasMesasAtivas, bateriaDe, mesasDaBateria, atletasDoGrupo, grupoNaMesa, statusHTML, confirmado } from "./exame.js";
 
 export function render(X, el) {
   X.ui.fichas = X.ui.fichas || { estado: {}, voando: {} };
@@ -37,23 +37,39 @@ function blocoMesa(X, m) {
   const pres = atl.filter(a => !a.faltou);
   const feitas = pres.filter(a => X.notas[a.id]?.[b.fase] != null).length;
   const pausada = b.status === "pausada";
+  const conf = confirmado(m.id, b.fase);
+  const k = b.notas.indexOf(b.fase);
 
-  return `<section class="bloco-mesa">
+  let rodape;
+
+  if (!pres.length) {
+    rodape = `<p class="mut">Nenhum atleta presente neste grupo: não precisa confirmar.</p>`;
+  } else if (conf) {
+    rodape = `<div class="confirmado">${ICONE.check} Notas de ${COMP[b.fase]} confirmadas. Aguarde o professor mestre girar os grupos.
+      <button type="button" class="link" data-desfazer="${m.id}" data-fase="${b.fase}">Corrigir</button></div>`;
+  } else {
+    rodape = `<button type="button" class="btn grande verde btn-confirmar" data-confirmar="${m.id}" data-fase="${b.fase}" ${feitas < pres.length || pausada ? "disabled" : ""}>
+        ${ICONE.check} Confirmar notas de ${COMP[b.fase]}</button>
+      <p class="mut peq centro-txt">${feitas < pres.length ? `Preencha todas as notas (${feitas}/${pres.length}) para confirmar.` : "Confira as notas antes de confirmar. Depois de confirmar, o mestre pode girar os grupos."}</p>`;
+  }
+
+  return `<section class="bloco-mesa" ${pausada ? 'data-pausada="1"' : ""}>
     <div class="cartao ficha-cab">
       <div class="linha"><div class="cresce"><small class="mut">${esc(b.nome)} · Mesa ${m.numero}</small>
         <h2>${COMP[b.fase]} <span class="mut">— Grupo ${gNum}</span></h2></div>${statusHTML(b.status)}</div>
       ${pausada ? `<div class="aviso ouro">${ICONE.pausa} Bateria pausada pelo professor mestre. As notas ficam bloqueadas até ele retomar.</div>` : ""}
-      <div class="rodadas peq">${FASES.map((c, k) => `<div class="rodada ${k < FASES.indexOf(b.fase) ? "feita" : c === b.fase ? "atual" : ""}"><small>Rodada ${k + 1}</small><b>${COMP[c]}</b></div>`).join(`<span class="seta">→</span>`)}</div>
+      <div class="rodadas peq">${b.notas.map((c, n) => `<div class="rodada ${n < k ? "feita" : n === k ? "atual" : ""}"><small>Rodada ${n + 1}</small><b>${COMP[c]}</b></div>`).join(`<span class="seta">→</span>`)}</div>
       <p class="mut peq"><b>${feitas}/${pres.length}</b> notas de ${COMP[b.fase]} lançadas neste grupo.</p>
     </div>
-    <div class="fichas">${atl.map((a, i) => ficha(X, b, a, i + 1)).join("") || `<p class="mut vazio-mini">Nenhum atleta neste grupo.</p>`}</div>
+    <div class="fichas">${atl.map((a, i) => ficha(X, b, a, i + 1, conf)).join("") || `<p class="mut vazio-mini">Nenhum atleta neste grupo.</p>`}</div>
+    <div class="cartao confirmar-box">${rodape}</div>
   </section>`;
 }
 
-function ficha(X, b, a, num) {
+function ficha(X, b, a, num, conf) {
   const n = X.notas[a.id] || {};
   const c = b.fase;
-  const lib = b.status === "em_andamento" && !a.faltou;
+  const lib = b.status === "em_andamento" && !a.faltou && !conf;
   const k = `nota:${a.id}:${c}`;
   const est = X.ui.fichas.estado[k] || "";
 
@@ -64,14 +80,95 @@ function ficha(X, b, a, num) {
       ${a.faltou ? '<span class="chip verm">Faltou</span>' : ""}</div>
     <label class="nota-campo unica ${lib ? "" : "bloq"} ${est}">
       <span>Nota de ${COMP[c]}${lib ? "" : ` ${ICONE.cadeado}`}</span>
-      <input class="nota-in" data-k="${k}" data-campo="${c}" inputmode="decimal" enterkeyhint="next" autocomplete="off"
+      <input class="nota-in so-nota" data-k="${k}" data-campo="${c}" inputmode="decimal" enterkeyhint="next" autocomplete="off"
         value="${fmtNota(n[c])}" placeholder="${lib ? "0 a 10" : "—"}" ${lib ? "" : "disabled"} aria-label="Nota de ${COMP[c]} de ${esc(a.nome)}">
       <i class="estado" aria-hidden="true"></i>
     </label>
   </article>`;
 }
 
+// Libera o botão de confirmar assim que todos os campos do grupo estiverem preenchidos.
+function checarBotao(sec) {
+  const bt = sec.querySelector("[data-confirmar]");
+
+  if (!bt || sec.dataset.pausada) {
+    return;
+  }
+
+  const campos = $$(".nota-in:not([disabled])", sec);
+  const faltam = campos.filter(i => !i.value.trim()).length;
+  const aviso = sec.querySelector(".confirmar-box p");
+
+  bt.disabled = faltam > 0;
+
+  if (aviso) {
+    aviso.textContent = faltam
+      ? `Preencha todas as notas (${campos.length - faltam}/${campos.length}) para confirmar.`
+      : "Confira as notas antes de confirmar. Depois de confirmar, o mestre pode girar os grupos.";
+  }
+}
+
 function ligar(X, el) {
+  $$(".bloco-mesa", el).forEach(sec => {
+    $$(".nota-in:not([disabled])", sec).forEach(i => {
+      i.addEventListener("input", () => checarBotao(sec));
+      i.addEventListener("restaurado", () => checarBotao(sec));
+    });
+    checarBotao(sec);
+  });
+
+  $$("[data-confirmar]", el).forEach(bt => {
+    bt.onclick = () => comBotao(bt, async () => {
+      const sec = bt.closest(".bloco-mesa");
+
+      // salva antes o que ainda estiver digitado e espera os envios terminarem
+      for (const i of $$(".nota-in:not([disabled])", sec)) {
+        if (i.dataset.sujo) {
+          await salvar(X, i, el);
+        }
+      }
+
+      for (let t = 0; t < 40 && Object.keys(X.ui.fichas.voando).length; t++) {
+        await new Promise(r => setTimeout(r, 100));
+      }
+
+      if ($$(".nota-campo.erro", el).length) {
+        return toast("Corrija as notas marcadas em vermelho antes de confirmar.", "erro");
+      }
+
+      const { error } = await sb.rpc("confirmar_mesa", { p_mesa: bt.dataset.confirmar, p_fase: bt.dataset.fase });
+
+      if (error) {
+        throw error;
+      }
+
+      toast(`Notas de ${COMP[bt.dataset.fase]} confirmadas.`);
+      await X.recarregar();
+      X.avisar();
+      X.render();
+    });
+  });
+
+  $$("[data-desfazer]", el).forEach(bt => {
+    bt.onclick = async () => {
+      if (!await confirmar("Desfazer a confirmação para corrigir uma nota? Depois de corrigir, confirme de novo.", { titulo: "Corrigir notas", ok: "Corrigir" })) {
+        return;
+      }
+
+      await comBotao(bt, async () => {
+        const { error } = await sb.rpc("desfazer_confirmacao", { p_mesa: bt.dataset.desfazer, p_fase: bt.dataset.fase });
+
+        if (error) {
+          throw error;
+        }
+
+        await X.recarregar();
+        X.avisar();
+        X.render();
+      });
+    };
+  });
+
   $$(".nota-in:not([disabled])", el).forEach(inp => {
     inp.addEventListener("focusout", () => {
       if (inp.dataset.sujo) {
