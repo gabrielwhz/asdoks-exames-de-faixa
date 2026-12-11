@@ -42,6 +42,11 @@ export async function baixarPDF({ titulo, subtitulo = "", resumo = "", secoes, a
   }
 
   secoes.forEach((s, i) => {
+    if (s.novaPagina && i > 0) {
+      doc.addPage();
+      y = 10;
+    }
+
     if (s.titulo) {
       if (y > doc.internal.pageSize.getHeight() - 30) {
         doc.addPage();
@@ -53,6 +58,35 @@ export async function baixarPDF({ titulo, subtitulo = "", resumo = "", secoes, a
       doc.setTextColor(...AZUL);
       doc.text(limpo(s.titulo), 14, y + 5);
       y += 7;
+    }
+
+    if (s.info) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(90, 100, 120);
+      doc.text(limpo(s.info), 14, y + 3);
+      y += 7;
+    }
+
+    if (s.rotulo) {
+      if (y > doc.internal.pageSize.getHeight() - 30) {
+        doc.addPage();
+        y = 16;
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(...AZUL);
+      doc.text(limpo(s.rotulo), 14, y + 4);
+      y += 6;
+    }
+
+    if (s.nota) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(90, 100, 120);
+      doc.text(limpo(s.nota), 14, y + 3);
+      y += 6;
     }
 
     doc.autoTable({

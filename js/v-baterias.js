@@ -1,5 +1,6 @@
 import { graficoTemposHTML } from "./grafico-tempos.js";
 import { relatorioHTML, ligarRelatorio } from "./v-relatorio.js";
+import { pdfBaterias } from "./pdf-baterias.js";
 import { sb, $, $$, esc, cmpNome, cmpAtleta, norm, toast, modal, confirmar, comBotao, faixaHTML, faixaIdx,
   COMP, FASES, lerNota, fmtNota, fmtMedia, ICONE, pedirSenha, semKumite } from "./lib.js";
 import { bateriaDe, mesaDe, mesasDaBateria, mesasAtivas, cronHTML, cronFasesHTML, atletasDoGrupo, atletasDaBateria, nomeMembro, statusHTML,
@@ -55,7 +56,8 @@ function renderLista(X, el) {
   const rel = ui.vista === "relatorio";
   const topo = `<div class="cabeca"><div><h1>Baterias</h1>
       <p class="mut">${rel ? "Lista dos atletas por bateria, com presença." : "Divida os atletas em grupos, inicie e gire os grupos entre os avaliadores."}</p></div>
-      ${!rel ? `<button type="button" class="btn" id="btnGerar">${ICONE.bateria} ${ui.gerar ? "Fechar" : "Gerar baterias"}</button>` : ""}</div>
+      ${!rel ? `<div class="linha quebra">${X.baterias.length ? `<button type="button" class="btn alt" id="btnPdfBat">${ICONE.baixar} Baixar PDF</button>` : ""}
+        <button type="button" class="btn" id="btnGerar">${ICONE.bateria} ${ui.gerar ? "Fechar" : "Gerar baterias"}</button></div>` : ""}</div>
     <div class="seg vista-bat" role="tablist">
       <button type="button" role="tab" data-vista="baterias" aria-selected="${!rel}">Baterias</button>
       <button type="button" role="tab" data-vista="relatorio" aria-selected="${rel}">Relatório</button>
@@ -80,6 +82,12 @@ function renderLista(X, el) {
       <button type="button" class="link perigo" id="apagarPrep">Apagar todas as baterias que não começaram</button></div>` : ""}`;
 
   ligarVista(X, el);
+
+  const pdfBat = $("#btnPdfBat", el);
+
+  if (pdfBat) {
+    pdfBat.onclick = e => comBotao(e.currentTarget, () => pdfBaterias(X, X.baterias));
+  }
 
   $("#btnGerar", el).onclick = () => {
     ui.gerar = !ui.gerar;
@@ -382,7 +390,7 @@ function renderBateria(X, el, b) {
   el.innerHTML = `<a class="link voltar-link" href="#/exame/${X.id}/baterias">${ICONE.voltar} Todas as baterias</a>
     <div class="cabeca"><div><h1>${esc(b.nome)} <button type="button" class="ic-btn" id="bRen" aria-label="Renomear bateria">${ICONE.editar}</button></h1>
       <div class="meta">${statusHTML(b.status)}<span>${atl.length} atleta(s)</span><span>${ativas.length} avaliador(es) ativo(s)</span>${pr.faltas ? `<span>${pr.faltas} ausente(s)</span>` : ""}</div></div>
-      ${cronHTML(b) ? `<div class="cron-grande">${cronHTML(b)}${cronFasesHTML(b)}</div>` : ""}</div>
+      <div class="cron-grande">${cronHTML(b)}${cronFasesHTML(b)}<button type="button" class="btn alt peq" id="bPdf">${ICONE.baixar} Baixar PDF</button></div></div>
 
     <section class="cartao pilha controle">
       <div class="linha quebra">${botoesStatus(b)}</div>
@@ -426,6 +434,7 @@ function renderBateria(X, el, b) {
   ligarLinhas(X, el);
 
   $("#bRen", el).onclick = () => renomear(X, b);
+  $("#bPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfBaterias(X, [b]));
 
   $$("[data-st]", el).forEach(bt => {
     bt.onclick = () => mudarStatus(X, b, bt.dataset.st, bt);

@@ -332,6 +332,8 @@ const STATUS = {
   finalizada: { t: "Finalizada", c: "azul" }
 };
 
+export const statusTexto = s => STATUS[s]?.t || s;
+
 export const statusHTML = s => `<span class="chip ${STATUS[s]?.c || ""}">${STATUS[s]?.t || s}</span>`;
 
 function montarShell() {
