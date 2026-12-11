@@ -1270,6 +1270,11 @@ input[type="search"] { margin-bottom: 6px; }
 
 .vista-bat { margin-bottom: 16px; }
 
+.esp-lista { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 12px; }
+.esp-atl { display: flex; align-items: center; gap: 12px; width: 100%; cursor: pointer; }
+.esp-atl input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--navy); }
+.esp-atl .meta { display: flex; margin-top: 2px; }
+
 .presenca button[aria-pressed="true"].p-sim { background: var(--verde); color: #fff; }
 .presenca button[aria-pressed="true"].p-nao { background: var(--verm); color: #fff; }
 .presenca button:disabled { cursor: default; opacity: .6; }

@@ -57,6 +57,7 @@ function renderLista(X, el) {
   const topo = `<div class="cabeca"><div><h1>Baterias</h1>
       <p class="mut">${rel ? "Lista dos atletas por bateria, com presença." : "Divida os atletas em grupos, inicie e gire os grupos entre os avaliadores."}</p></div>
       ${!rel ? `<div class="linha quebra">${X.baterias.length ? `<button type="button" class="btn alt" id="btnPdfBat">${ICONE.baixar} Baixar PDF</button>` : ""}
+        <button type="button" class="btn alt" id="btnEspecial">${ICONE.mais} Criar bateria especial</button>
         <button type="button" class="btn" id="btnGerar">${ICONE.bateria} ${ui.gerar ? "Fechar" : "Gerar baterias"}</button></div>` : ""}</div>
     <div class="seg vista-bat" role="tablist">
       <button type="button" role="tab" data-vista="baterias" aria-selected="${!rel}">Baterias</button>
@@ -82,6 +83,8 @@ function renderLista(X, el) {
       <button type="button" class="link perigo" id="apagarPrep">Apagar todas as baterias que não começaram</button></div>` : ""}`;
 
   ligarVista(X, el);
+
+  $("#btnEspecial", el).onclick = () => bateriaEspecial(X);
 
   const pdfBat = $("#btnPdfBat", el);
 
@@ -149,27 +152,20 @@ function cartaoBateria(X, b) {
   </a>`;
 }
 
-const chaveGerador = a => (a.pcd ? "pcd" : norm(a.graduacao));
-
 function gradsLivres(sem) {
   const mapa = new Map();
 
   sem.forEach(a => {
-    const k = chaveGerador(a);
+    const k = norm(a.graduacao);
 
     if (!mapa.has(k)) {
-      mapa.set(k, { k, nome: a.pcd ? "PCD" : a.graduacao || "Sem graduação", qtd: 0, branca: true });
+      mapa.set(k, { k, nome: a.graduacao || "Sem graduação", qtd: 0 });
     }
 
     mapa.get(k).qtd += 1;
-    mapa.get(k).branca = mapa.get(k).branca && semKumite(a.graduacao);
   });
 
-  const pcd = mapa.get("pcd");
-
-  mapa.delete("pcd");
-
-  return [...[...mapa.values()].sort((a, b) => faixaIdx(b.nome) - faixaIdx(a.nome) || cmpNome(a.nome, b.nome)), ...(pcd ? [pcd] : [])];
+  return [...mapa.values()].sort((a, b) => faixaIdx(b.nome) - faixaIdx(a.nome) || cmpNome(a.nome, b.nome));
 }
 
 function geradorHTML(X, sem) {
@@ -180,8 +176,7 @@ function geradorHTML(X, sem) {
     <h2>Gerar baterias</h2>
     <p class="mut">${sem.length ? `<b>${sem.length}</b> atleta(s) ainda sem bateria. Escolha as graduações desta bateria; depois repita para as outras graduações.` : "Todos os atletas já estão em baterias. Cadastre mais atletas ou crie uma bateria vazia."}</p>
     ${grads.length ? `<fieldset class="caixa"><legend>Graduações que entram na bateria</legend>
-      <div class="chips">${grads.map(g => `<label class="chk"><input type="checkbox" data-k="ger:g:${esc(g.k)}" data-grad="${esc(g.k)}" data-qtd="${g.qtd}" data-branca="${g.branca ? 1 : 0}"> ${g.k === "pcd" ? '<span class="chip azul">PCD</span>' : faixaHTML(g.nome === "Sem graduação" ? "" : g.nome)} <span class="mut">(${g.qtd})</span></label>`).join("")}</div>
-      ${grads.some(g => g.k === "pcd") ? `<p class="mut peq">Os atletas PCD ficam separados dos demais: marcando PCD, eles formam uma bateria só deles, de todas as graduações.</p>` : ""}
+      <div class="chips">${grads.map(g => `<label class="chk"><input type="checkbox" data-k="ger:g:${esc(g.k)}" data-grad="${esc(g.k)}" data-qtd="${g.qtd}"> ${faixaHTML(g.nome === "Sem graduação" ? "" : g.nome)} <span class="mut">(${g.qtd})</span></label>`).join("")}</div>
     </fieldset>` : ""}
     <fieldset class="caixa"><legend>Notas avaliadas nesta bateria</legend>
       <div class="chips">${FASES.map(c => `<label class="chk"><input type="checkbox" data-k="ger:n:${c}" data-gnota="${c}" checked> ${COMP[c]}</label>`).join("")}</div>
@@ -236,24 +231,21 @@ function fatiar(lista, n) {
   return dividir(lista.length, n).map(t => lista.slice(i, i += t));
 }
 
+const planoBateria = (nome, notas, atletas, ex) => ({
+  nome,
+  notas,
+  mesas: fatiar(atletas, Math.min(ex.length, atletas.length)).map((atl, m) => ({ examinador_id: ex[m], atletas: atl.map(a => a.id) }))
+});
+
+const proximaOrdem = X => X.baterias.reduce((m, b) => Math.max(m, b.ordem), 0) + 1;
+
 function montarPlano(X, sem, { ex, grads, total, notas }) {
-  const lista = sem.filter(a => grads.includes(chaveGerador(a))).sort(cmpAtleta);
-  let n = X.baterias.reduce((m, b) => Math.max(m, b.ordem), 0);
+  const lista = sem.filter(a => grads.includes(norm(a.graduacao))).sort(cmpAtleta);
+  const nomeGrads = [...new Set(lista.map(a => a.graduacao || "Sem graduação"))].join(", ");
+  const nb = Math.ceil(lista.length / total);
+  const n = proximaOrdem(X);
 
-  return [lista.filter(a => !a.pcd), lista.filter(a => a.pcd)].filter(l => l.length).flatMap(l => {
-    const nomeGrads = l[0].pcd ? "PCD" : [...new Set(l.map(a => a.graduacao || "Sem graduação"))].join(", ");
-    const nb = Math.ceil(l.length / total);
-
-    return fatiar(l, nb).map((parte, j) => {
-      n += 1;
-
-      return {
-        nome: `Bateria ${n} — ${nomeGrads}${nb > 1 ? ` (${j + 1}/${nb})` : ""}`,
-        notas,
-        mesas: fatiar(parte, Math.min(ex.length, parte.length)).map((atl, m) => ({ examinador_id: ex[m], atletas: atl.map(a => a.id) }))
-      };
-    });
-  });
+  return fatiar(lista, nb).map((parte, j) => planoBateria(`Bateria ${n + j} — ${nomeGrads}${nb > 1 ? ` (${j + 1}/${nb})` : ""}`, notas, parte, ex));
 }
 
 function previaHTML(X, plano) {
@@ -262,8 +254,7 @@ function previaHTML(X, plano) {
 
   return `<div class="previa">
     <h3>Prévia: ${plano.length} bateria(s)</h3>
-    ${plano.some(b => / \(1\/\d+\)$/.test(b.nome)) ? `<p class="mut peq">Os atletas escolhidos passam do limite por bateria, então foram divididos em baterias equilibradas.</p>` : ""}
-    ${plano.length > 1 && plano.some(b => b.nome.includes("— PCD")) && plano.some(b => !b.nome.includes("— PCD")) ? `<p class="mut peq">Os atletas PCD ficam numa bateria separada dos demais.</p>` : ""}
+    ${plano.length > 1 ? `<p class="mut peq">Os atletas escolhidos passam do limite por bateria, então foram divididos em ${plano.length} baterias equilibradas.</p>` : ""}
     ${poucas ? `<div class="aviso ouro">${poucas} bateria(s) ficaram com menos de 3 avaliadores: nelas o atleta repete avaliador em alguma fase.</div>` : ""}
     ${plano.map(b => {
       const qtd = b.mesas.reduce((s, m) => s + m.atletas.length, 0);
@@ -284,7 +275,6 @@ function ligarGerador(X, el, sem) {
   const resumo = () => {
     const marc = $$("[data-grad]", el).filter(x => x.checked);
     const qtd = marc.reduce((s, x) => s + Number(x.dataset.qtd), 0);
-    const qPcd = marc.filter(x => x.dataset.grad === "pcd").reduce((s, x) => s + Number(x.dataset.qtd), 0);
     const total = parseInt($("#gTotal", el).value, 10);
     const ex = $$("[data-ex]", el).filter(x => x.checked).length;
     const r = $("#gResumo", el);
@@ -298,14 +288,12 @@ function ligarGerador(X, el, sem) {
       return;
     }
 
-    const partes = [qtd - qPcd, qPcd].filter(Boolean);
-    const nb = partes.reduce((s, q) => s + (total > 0 ? Math.ceil(q / total) : 1), 0);
-    const porB = Math.max(...partes.map(q => Math.ceil(q / (total > 0 ? Math.ceil(q / total) : 1))));
+    const nb = total > 0 ? Math.ceil(qtd / total) : 1;
+    const porB = Math.ceil(qtd / nb);
 
     r.innerHTML = `<b>${qtd}</b> atleta(s) nas graduações marcadas` +
       (total > 0 ? ` → <b>${nb}</b> bateria(s) de até ${porB} atletas` : "") +
-      (ex ? ` · cerca de <b>${Math.ceil(porB / ex)}</b> atleta(s) por grupo com ${ex} avaliador(es)` : "") +
-      (qPcd && qtd > qPcd ? ". Os atletas PCD ficam numa bateria separada." : ".");
+      (ex ? ` · cerca de <b>${Math.ceil(porB / ex)}</b> atleta(s) por grupo com ${ex} avaliador(es).` : ".");
   };
 
   $$("[data-grad]", el).forEach(x => x.addEventListener("change", () => {
@@ -313,7 +301,7 @@ function ligarGerador(X, el, sem) {
     const kum = $('[data-gnota="kumite"]', el);
 
     if (kum && marc.length) {
-      kum.checked = !marc.every(i => i.dataset.branca === "1");
+      kum.checked = !marc.every(i => semKumite(i.dataset.grad));
       kum.dataset.sujo = "1";
     }
   }));
@@ -618,7 +606,7 @@ function linhaAtleta(X, a, b) {
   const n = X.notas[a.id] || {};
   const r = X.resultados[a.id];
   const fin = b && b.status === "finalizada";
-  const conteudo = `<div class="cresce"><b>${esc(a.nome)}</b>${a.faltou ? ' <span class="chip verm">Ausente</span>' : ""}
+  const conteudo = `<div class="cresce"><b>${esc(a.nome)}</b>${a.pcd ? ` <span class="chip azul" title="${esc(a.pcd_obs || "Pessoa com deficiência")}">PCD</span>` : ""}${a.faltou ? ' <span class="chip verm">Ausente</span>' : ""}
       <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
     ${b ? `<div class="notas-mini">${b.notas.map(c => `<span title="${COMP[c]}" class="${!fin && b.fase === c ? "atual" : ""}"><small>${COMP[c].slice(0, 2)}</small>${c === "kumite" && semKumite(a.graduacao) ? "×" : n[c] != null ? fmtNota(n[c]) : "—"}</span>`).join("")}
       ${fin && r ? `<span class="res ${r.situacao}" title="Média"><small>Méd</small>${r.media != null ? fmtMedia(r.media, X.ex) : "—"}</span>` : ""}</div>` : ""}`;
@@ -631,6 +619,87 @@ function linhaAtleta(X, a, b) {
 function ligarLinhas(X, el) {
   $$("[data-atl]", el).forEach(bt => {
     bt.onclick = () => editarAtleta(X, bt.dataset.atl);
+  });
+}
+
+function bateriaEspecial(X) {
+  const livres = X.atletas.filter(a => !a.bateria_id).sort(cmpAtleta);
+  const n = proximaOrdem(X);
+
+  if (!livres.length) {
+    toast("Todos os atletas já estão em baterias. Para montar uma bateria especial, tire os atletas da bateria em que estão.", "erro");
+    return;
+  }
+
+  modal({
+    titulo: "Criar bateria especial",
+    largo: true,
+    corpo: `<div class="pilha">
+      <p class="mut peq">Escolha os atletas que vão formar uma bateria só deles, de qualquer graduação. Aparecem aqui os atletas que ainda não estão em nenhuma bateria.</p>
+      <label class="campo">Nome da bateria<input id="eNome" maxlength="120" value="Bateria ${n} — Especial"></label>
+      <div class="linha quebra"><input type="search" id="eBusca" class="cresce" placeholder="Buscar por nome, faixa ou professor" aria-label="Buscar atleta">
+        <b id="eConta" class="mut">0 selecionado(s)</b></div>
+      <ul class="lista esp-lista">${livres.map(a => `<li class="item" data-busca="${esc(norm([a.nome, a.graduacao, a.professor_nome, a.pcd ? "pcd" : ""].join(" ")))}">
+        <label class="esp-atl"><input type="checkbox" data-esp="${a.id}">
+          <span class="cresce"><b>${esc(a.nome)}</b>${a.pcd ? ' <span class="chip azul">PCD</span>' : ""}
+            <span class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></span></span></label></li>`).join("")}</ul>
+      <fieldset class="caixa"><legend>Notas avaliadas</legend>
+        <div class="chips">${FASES.map(c => `<label class="chk"><input type="checkbox" data-enota="${c}" checked> ${COMP[c]}</label>`).join("")}</div>
+        <p class="mut peq">A faixa branca nunca faz Kumitê, mesmo que ele esteja marcado.</p></fieldset>
+      <fieldset class="caixa"><legend>Avaliadores</legend>
+        <div class="chips">${X.membros.map(m => `<label class="chk"><input type="checkbox" data-eex="${m.user_id}" checked> ${esc(m.nome || m.email)}</label>`).join("")}</div>
+        <p class="mut peq">Os atletas escolhidos são divididos igualmente entre os avaliadores marcados.</p></fieldset>
+    </div>`,
+    acoes: [
+      { texto: "Cancelar", classe: "alt" },
+      {
+        texto: "Criar bateria",
+        onClick: async d => {
+          const sel = livres.filter(a => $(`[data-esp="${a.id}"]`, d).checked);
+          const notas = $$("[data-enota]", d).filter(i => i.checked).map(i => i.dataset.enota);
+          const ex = $$("[data-eex]", d).filter(i => i.checked).map(i => i.dataset.eex);
+          const nome = $("#eNome", d).value.trim() || `Bateria ${n} — Especial`;
+
+          if (!sel.length) {
+            toast("Selecione pelo menos um atleta.", "erro");
+            return false;
+          }
+
+          if (!notas.length) {
+            toast("Marque pelo menos uma nota.", "erro");
+            return false;
+          }
+
+          if (!ex.length) {
+            toast("Marque pelo menos um avaliador.", "erro");
+            return false;
+          }
+
+          const { error } = await sb.rpc("criar_baterias", { p_exame: X.id, p_plano: [planoBateria(nome, notas, sel, ex)] });
+
+          if (error) {
+            throw error;
+          }
+
+          toast(`${nome} criada com ${sel.length} atleta(s).`);
+          await atualizar(X);
+        }
+      }
+    ],
+    aoAbrir: d => {
+      const conta = () => {
+        $("#eConta", d).textContent = `${$$("[data-esp]", d).filter(i => i.checked).length} selecionado(s)`;
+      };
+
+      $$("[data-esp]", d).forEach(i => i.addEventListener("change", conta));
+      $("#eBusca", d).oninput = e => {
+        const t = norm(e.target.value);
+
+        $$(".esp-lista li", d).forEach(li => {
+          li.hidden = !!t && !li.dataset.busca.includes(t);
+        });
+      };
+    }
   });
 }
 

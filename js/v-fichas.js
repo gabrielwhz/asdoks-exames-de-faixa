@@ -74,7 +74,7 @@ function ficha(X, b, a, num, conf) {
   if (semKum && !a.faltou) {
     return `<article class="ficha sem-fase">
     <div class="ficha-topo"><span class="num">${num}</span>
-      <div class="cresce"><b class="ficha-nome">${esc(a.nome)}</b>
+      <div class="cresce"><b class="ficha-nome">${esc(a.nome)}</b>${a.pcd ? ` <span class="chip azul" title="${esc(a.pcd_obs || "Pessoa com deficiência")}">PCD</span>` : ""}
         <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
       <span class="chip">Não faz Kumitê</span></div>
   </article>`;
@@ -82,7 +82,7 @@ function ficha(X, b, a, num, conf) {
 
   return `<article class="ficha ${a.faltou ? "faltou" : ""}">
     <div class="ficha-topo"><span class="num">${num}</span>
-      <div class="cresce"><b class="ficha-nome">${esc(a.nome)}</b>
+      <div class="cresce"><b class="ficha-nome">${esc(a.nome)}</b>${a.pcd ? ` <span class="chip azul" title="${esc(a.pcd_obs || "Pessoa com deficiência")}">PCD</span>` : ""}
         <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
       ${a.faltou ? '<span class="chip verm">Ausente</span>' : ""}</div>
     <label class="nota-campo unica ${lib ? "" : "bloq"} ${est}">

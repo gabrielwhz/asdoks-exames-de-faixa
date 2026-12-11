@@ -45,7 +45,7 @@ function linhaHTML(a, travada) {
   const p = presencaDe(a);
 
   return `<li class="item pres-linha ${p}" data-busca="${esc(norm([a.nome, a.graduacao, a.professor_nome].join(" ")))}">
-    <div class="cresce"><b>${esc(a.nome)}</b>
+    <div class="cresce"><b>${esc(a.nome)}</b>${a.pcd ? ` <span class="chip azul" title="${esc(a.pcd_obs || "Pessoa com deficiência")}">PCD</span>` : ""}
       <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></div></div>
     <div class="seg peq presenca" role="group" aria-label="Presença de ${esc(a.nome)}">
       <button type="button" class="p-sim" data-pres="${a.id}" data-v="presente" aria-pressed="${p === "presente"}" ${travada ? "disabled" : ""}>Presente</button>
