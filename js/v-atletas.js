@@ -30,6 +30,15 @@ export function render(X, el) {
           </select></label>
         <label class="campo">Nota da prova teórica<input data-k="atl:teorica" name="teorica" class="so-nota" inputmode="decimal" placeholder="0 a 10" value="${edit ? fmtNota(edit.nota_teorica) : ""}"></label>
       </div>
+      <div class="pcd-box">
+        <label class="interruptor">
+          <input type="checkbox" role="switch" data-k="atl:pcd" name="pcd" ${edit && edit.pcd ? "checked" : ""}>
+          <span class="trilho" aria-hidden="true"></span>
+          <span><b>PCD</b> <small class="mut">Pessoa com deficiência</small></span>
+        </label>
+        <label class="campo" id="pcdObsBox" ${edit && edit.pcd ? "" : "hidden"}>Observação (opcional)
+          <textarea data-k="atl:pcdobs" name="pcd_obs" rows="3" maxlength="500" placeholder="Ex.: adaptações ou cuidados durante o exame">${esc(edit ? edit.pcd_obs || "" : "")}</textarea></label>
+      </div>
       <div class="campo">Professor
         ${profLivre
           ? `<input data-k="atl:prof" name="professor" maxlength="120" autocomplete="off" value="${esc(prof)}">`
@@ -58,6 +67,17 @@ export function render(X, el) {
 
   $("#atlPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfAtletas(X));
   $("#atlImportar", el).onclick = () => importar(X);
+
+  const verPcd = foco => {
+    $("#pcdObsBox", el).hidden = !f.pcd.checked;
+
+    if (foco && f.pcd.checked) {
+      f.pcd_obs.focus();
+    }
+  };
+
+  f.pcd.addEventListener("change", () => verPcd(true));
+  f.pcd.addEventListener("restaurado", () => verPcd(false));
 
   f.addEventListener("submit", e => {
     e.preventDefault();
@@ -146,8 +166,9 @@ function pintarLista(X, el) {
 
     return `<li class="item">
       <div class="cresce">
-        <div class="linha-atleta"><b>${esc(a.nome)}</b><span class="sep">-</span><span>${a.idade != null ? a.idade + " anos" : "idade ?"}</span><span class="sep">-</span>${faixaHTML(a.graduacao)}<span class="sep">-</span><span title="Nota teórica">${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "sem nota"}</span>${a.faltou ? ' <span class="chip verm">Ausente</span>' : ""}</div>
+        <div class="linha-atleta"><b>${esc(a.nome)}</b><span class="sep">-</span><span>${a.idade != null ? a.idade + " anos" : "idade ?"}</span><span class="sep">-</span>${faixaHTML(a.graduacao)}<span class="sep">-</span><span title="Nota teórica">${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "sem nota"}</span>${a.pcd ? ' <span class="chip azul">PCD</span>' : ""}${a.faltou ? ' <span class="chip verm">Ausente</span>' : ""}</div>
         <div class="meta"><span>Prof. ${esc(a.professor_nome || "—")}</span><span>${onde}</span></div>
+        ${a.pcd && a.pcd_obs ? `<p class="pcd-obs">${esc(a.pcd_obs)}</p>` : ""}
       </div>
       ${podeEditar(X, a) ? `<div class="acoes">
         <button type="button" class="ic-btn" data-edit="${a.id}" aria-label="Editar ${esc(a.nome)}">${ICONE.editar}</button>
@@ -189,7 +210,8 @@ async function salvar(X, f, el) {
     return falta("professor", "Informe o nome do professor.");
   }
 
-  const dados = { nome, idade, graduacao, nota_teorica: teorica, professor_nome: professor };
+  const pcd = f.pcd.checked;
+  const dados = { nome, idade, graduacao, nota_teorica: teorica, professor_nome: professor, pcd, pcd_obs: pcd ? f.pcd_obs.value.trim() || null : null };
 
   await comBotao($("#atlSalvar", el), async () => {
     if (ui.edit) {
