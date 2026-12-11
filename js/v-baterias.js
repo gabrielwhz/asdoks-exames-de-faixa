@@ -274,6 +274,8 @@ function previaHTML(X, plano) {
 function ligarGerador(X, el, sem) {
   const ui = X.ui.bat;
 
+  ligarTodos(el);
+
   const resumo = () => {
     const marc = $$("[data-grad]", el).filter(x => x.checked);
     const qtd = marc.reduce((s, x) => s + Number(x.dataset.qtd), 0);
@@ -416,7 +418,9 @@ function renderBateria(X, el, b) {
             return `<td class="${ativa && c === b.fase ? "atual" : ""}">Avaliador ${m.numero}<div class="mut peq">${esc(nomeMembro(m.examinador_id))}</div></td>`;
           }).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""}
 
-    <h2>${ativa ? `Avaliadores agora — ${COMP[b.fase]}` : "Avaliadores"}</h2>
+    <div class="linha quebra"><h2 class="cresce">${ativa ? `Avaliadores agora — ${COMP[b.fase]}` : "Avaliadores"}</h2>
+      ${!fin && ativas.length ? `<button type="button" class="btn alt peq" id="bAddAtl">${ICONE.mais} Adicionar ou mover atletas</button>` : ""}</div>
+    ${!fin ? `<p class="mut peq">Para tirar um atleta desta bateria ou levá-lo para outra, toque no nome dele e escolha a bateria e o grupo.</p>` : ""}
     <div class="mesas">${mesas.map(m => mesaHTML(X, b, m, mesas)).join("") || `<p class="mut">Nenhum avaliador nesta bateria.</p>`}</div>
     ${semGrupo.length ? `<section class="cartao"><h2>Sem grupo (${semGrupo.length})</h2><ul class="lista">${semGrupo.map(a => linhaAtleta(X, a, b)).join("")}</ul></section>` : ""}
     ${prep ? `<div class="linha"><button type="button" class="btn alt" id="bMesa">${ICONE.mais} Adicionar avaliador</button></div>` : ""}`;
@@ -425,6 +429,12 @@ function renderBateria(X, el, b) {
 
   $("#bRen", el).onclick = () => renomear(X, b);
   $("#bPdf", el).onclick = e => comBotao(e.currentTarget, () => pdfBaterias(X, [b]));
+
+  const addAtl = $("#bAddAtl", el);
+
+  if (addAtl) {
+    addAtl.onclick = () => adicionarAtletas(X, b);
+  }
 
   $$("[data-st]", el).forEach(bt => {
     bt.onclick = () => mudarStatus(X, b, bt.dataset.st, bt);
@@ -631,14 +641,116 @@ function chipsAvaliadores(X, attr, chave = "") {
   const nome = m => esc(m.nome || m.email);
   const chip = (m, marcado, rotulo) => `<label class="chk"><input type="checkbox" ${chave ? `data-k="${chave}${m.user_id}"` : ""} data-${attr}="${m.user_id}" ${marcado ? "checked" : ""}> ${rotulo}</label>`;
 
+  const todos = `<div class="linha peq-gap"><button type="button" class="link" data-todos="${attr}" data-v="1">Marcar todos</button><span class="mut">·</span><button type="button" class="link" data-todos="${attr}" data-v="0">Desmarcar todos</button></div>`;
+
   if (!pad.length) {
-    return `<div class="chips">${X.membros.map(m => chip(m, true, nome(m))).join("")}</div>`;
+    return `${todos}<div class="chips">${X.membros.map(m => chip(m, true, nome(m))).join("")}</div>`;
   }
 
   const fora = X.membros.filter(m => !pad.includes(m.user_id));
 
-  return `<div class="chips">${pad.map((id, i) => chip(X.membros.find(m => m.user_id === id), true, `<b class="num-av">${i + 1}</b> ${nome(X.membros.find(m => m.user_id === id))}`)).join("")}${fora.map(m => chip(m, false, nome(m))).join("")}</div>
+  return `${todos}<div class="chips">${pad.map((id, i) => chip(X.membros.find(m => m.user_id === id), true, `<b class="num-av">${i + 1}</b> ${nome(X.membros.find(m => m.user_id === id))}`)).join("")}${fora.map(m => chip(m, false, nome(m))).join("")}</div>
     <p class="mut peq">Já marcados conforme os <b>avaliadores padrão</b>: o número é a posição de cada um (Avaliador 1, 2, 3…).</p>`;
+}
+
+function ligarTodos(root) {
+  $$("[data-todos]", root).forEach(bt => {
+    bt.onclick = () => {
+      $$(`[data-${bt.dataset.todos}]`, root).filter(i => i.type === "checkbox").forEach(i => {
+        if (i.checked !== (bt.dataset.v === "1")) {
+          i.checked = bt.dataset.v === "1";
+          i.dispatchEvent(new Event("input", { bubbles: true }));
+          i.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+    };
+  });
+}
+
+function adicionarAtletas(X, b) {
+  const grupos = mesasAtivas(b.id);
+  const fora = X.atletas.filter(a => a.bateria_id !== b.id && (!a.bateria_id || bateriaDe(a.bateria_id)?.status !== "finalizada"));
+  const sem = fora.filter(a => !a.bateria_id).sort(cmpAtleta);
+  const outras = X.baterias.filter(o => o.id !== b.id && o.status !== "finalizada")
+    .map(o => ({ o, atl: fora.filter(a => a.bateria_id === o.id).sort(cmpAtleta) })).filter(x => x.atl.length);
+
+  if (!fora.length) {
+    toast("Não há atletas para adicionar: todos já estão nesta bateria ou em baterias finalizadas.", "erro");
+    return;
+  }
+
+  const item = a => `<li class="item" data-busca="${esc(norm([a.nome, a.graduacao, a.professor_nome].join(" ")))}">
+    <label class="esp-atl"><input type="checkbox" data-mover="${a.id}">
+      <span class="cresce"><b>${esc(a.nome)}</b>${a.pcd ? ' <span class="chip azul">PCD</span>' : ""}
+        <span class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span></span></span></label></li>`;
+
+  modal({
+    titulo: `Adicionar atletas — ${b.nome}`,
+    largo: true,
+    corpo: `<div class="pilha">
+      <p class="mut peq">Marque os atletas que vão entrar nesta bateria. Quem já está em outra bateria sai de lá e vem para cá, levando as notas que já tiver.</p>
+      <div class="linha quebra"><input type="search" id="mBusca" class="cresce" placeholder="Buscar por nome, faixa ou professor" aria-label="Buscar atleta">
+        <b id="mConta" class="mut">0 selecionado(s)</b></div>
+      <div class="esp-lista">
+        ${sem.length ? `<h3 class="rel-grupo">Sem bateria</h3><ul class="lista">${sem.map(item).join("")}</ul>` : ""}
+        ${outras.map(x => `<h3 class="rel-grupo">Em ${esc(x.o.nome)}</h3><ul class="lista">${x.atl.map(item).join("")}</ul>`).join("")}
+      </div>
+      <label class="campo">Colocar no grupo
+        <select id="mGrupo">
+          <option value="">Distribuir nos grupos com menos atletas</option>
+          ${grupos.map(g => `<option value="${g.id}">Grupo ${g.numero} — Avaliador ${g.numero} (${esc(nomeMembro(g.examinador_id))}) · ${atletasDoGrupo(g.id).length} atleta(s)</option>`).join("")}
+        </select></label>
+      ${b.status !== "preparando" ? `<p class="mut peq">A bateria já começou: o atleta passa a girar junto com o grupo escolhido.</p>` : ""}
+    </div>`,
+    acoes: [
+      { texto: "Cancelar", classe: "alt" },
+      {
+        texto: "Adicionar",
+        onClick: async d => {
+          const sel = fora.filter(a => $(`[data-mover="${a.id}"]`, d).checked).sort(cmpAtleta);
+
+          if (!sel.length) {
+            toast("Selecione pelo menos um atleta.", "erro");
+            return false;
+          }
+
+          const alvo = $("#mGrupo", d).value;
+          const qtd = new Map(grupos.map(g => [g.id, atletasDoGrupo(g.id).length]));
+          const ordem = new Map(grupos.map(g => [g.id, atletasDoGrupo(g.id).reduce((m, x) => Math.max(m, x.ordem || 0), 0)]));
+
+          for (const a of sel) {
+            const g = alvo || [...qtd.entries()].sort((x, y) => x[1] - y[1])[0][0];
+
+            qtd.set(g, qtd.get(g) + 1);
+            ordem.set(g, ordem.get(g) + 1);
+
+            const { error } = await sb.from("atletas").update({ mesa_id: g, ordem: ordem.get(g) }).eq("id", a.id);
+
+            if (error) {
+              throw error;
+            }
+          }
+
+          toast(`${sel.length} atleta(s) adicionado(s) à ${b.nome}.`);
+          await atualizar(X);
+        }
+      }
+    ],
+    aoAbrir: d => {
+      const conta = () => {
+        $("#mConta", d).textContent = `${$$("[data-mover]", d).filter(i => i.checked).length} selecionado(s)`;
+      };
+
+      $$("[data-mover]", d).forEach(i => i.addEventListener("change", conta));
+      $("#mBusca", d).oninput = e => {
+        const t = norm(e.target.value);
+
+        $$(".esp-lista li", d).forEach(li => {
+          li.hidden = !!t && !li.dataset.busca.includes(t);
+        });
+      };
+    }
+  });
 }
 
 function definirAvaliadores(X) {
@@ -753,6 +865,7 @@ function bateriaEspecial(X) {
       }
     ],
     aoAbrir: d => {
+      ligarTodos(d);
       const conta = () => {
         $("#eConta", d).textContent = `${$$("[data-esp]", d).filter(i => i.checked).length} selecionado(s)`;
       };
@@ -907,7 +1020,7 @@ function editarAtleta(X, id) {
     titulo: a.nome,
     corpo: `<div class="pilha">
       <div class="meta">${faixaHTML(a.graduacao)}<span>${a.idade != null ? a.idade + " anos" : ""}</span><span>Prof. ${esc(a.professor_nome || "—")}</span><span>Teórica: ${a.nota_teorica != null ? fmtNota(a.nota_teorica) : "—"}</span></div>
-      <label class="campo">Grupo
+      <label class="campo">Bateria e grupo
         <select id="eGrupo">
           <option value="">Sem bateria</option>
           ${destinos.map(d => {
