@@ -49,18 +49,17 @@ Exames de faixa de karatê com todos os professores conectados ao mesmo tempo. C
   </tr>
 </table>
 
-<table>
-  <tr>
-    <td width="33%"><img src="img/readme/tela-celular.png" alt="Ficha do avaliador no celular"></td>
-    <td width="33%"><img src="img/readme/tela-relatorio.png" alt="Relatório de presença no celular"></td>
-    <td width="34%"><img src="img/readme/ficha-pdf.png" alt="Ficha da federação preenchida"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Ficha do avaliador</sub></td>
-    <td align="center"><sub>Relatório de presença</sub></td>
-    <td align="center"><sub>Ficha FBKI em PDF</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="img/readme/tela-celular.png" alt="Ficha do avaliador no celular" width="30%">
+  &nbsp;&nbsp;
+  <img src="img/readme/tela-relatorio.png" alt="Relatório de presença no celular" width="30%"><br>
+  <sub>Ficha do avaliador e relatório de presença, no celular</sub>
+</p>
+
+<p align="center">
+  <img src="img/readme/ficha-pdf.png" alt="Ficha da federação preenchida" width="80%"><br>
+  <sub>Ficha da FBKI preenchida, pronta para baixar</sub>
+</p>
 
 <a id="download"></a>
 

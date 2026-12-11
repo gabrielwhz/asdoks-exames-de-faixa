@@ -141,20 +141,27 @@ function cartaoBateria(X, b) {
   </a>`;
 }
 
+const chaveGerador = a => (a.pcd ? "pcd" : norm(a.graduacao));
+
 function gradsLivres(sem) {
   const mapa = new Map();
 
   sem.forEach(a => {
-    const k = norm(a.graduacao);
+    const k = chaveGerador(a);
 
     if (!mapa.has(k)) {
-      mapa.set(k, { k, nome: a.graduacao || "Sem graduação", qtd: 0 });
+      mapa.set(k, { k, nome: a.pcd ? "PCD" : a.graduacao || "Sem graduação", qtd: 0, branca: true });
     }
 
     mapa.get(k).qtd += 1;
+    mapa.get(k).branca = mapa.get(k).branca && semKumite(a.graduacao);
   });
 
-  return [...mapa.values()].sort((a, b) => faixaIdx(b.nome) - faixaIdx(a.nome) || cmpNome(a.nome, b.nome));
+  const pcd = mapa.get("pcd");
+
+  mapa.delete("pcd");
+
+  return [...[...mapa.values()].sort((a, b) => faixaIdx(b.nome) - faixaIdx(a.nome) || cmpNome(a.nome, b.nome)), ...(pcd ? [pcd] : [])];
 }
 
 function geradorHTML(X, sem) {
@@ -165,7 +172,8 @@ function geradorHTML(X, sem) {
     <h2>Gerar baterias</h2>
     <p class="mut">${sem.length ? `<b>${sem.length}</b> atleta(s) ainda sem bateria. Escolha as graduações desta bateria; depois repita para as outras graduações.` : "Todos os atletas já estão em baterias. Cadastre mais atletas ou crie uma bateria vazia."}</p>
     ${grads.length ? `<fieldset class="caixa"><legend>Graduações que entram na bateria</legend>
-      <div class="chips">${grads.map(g => `<label class="chk"><input type="checkbox" data-k="ger:g:${esc(g.k)}" data-grad="${esc(g.k)}" data-qtd="${g.qtd}"> ${faixaHTML(g.nome === "Sem graduação" ? "" : g.nome)} <span class="mut">(${g.qtd})</span></label>`).join("")}</div>
+      <div class="chips">${grads.map(g => `<label class="chk"><input type="checkbox" data-k="ger:g:${esc(g.k)}" data-grad="${esc(g.k)}" data-qtd="${g.qtd}" data-branca="${g.branca ? 1 : 0}"> ${g.k === "pcd" ? '<span class="chip azul">PCD</span>' : faixaHTML(g.nome === "Sem graduação" ? "" : g.nome)} <span class="mut">(${g.qtd})</span></label>`).join("")}</div>
+      ${grads.some(g => g.k === "pcd") ? `<p class="mut peq">Os atletas PCD ficam separados dos demais: marcando PCD, eles formam uma bateria só deles, de todas as graduações.</p>` : ""}
     </fieldset>` : ""}
     <fieldset class="caixa"><legend>Notas avaliadas nesta bateria</legend>
       <div class="chips">${FASES.map(c => `<label class="chk"><input type="checkbox" data-k="ger:n:${c}" data-gnota="${c}" checked> ${COMP[c]}</label>`).join("")}</div>
@@ -221,20 +229,22 @@ function fatiar(lista, n) {
 }
 
 function montarPlano(X, sem, { ex, grads, total, notas }) {
-  const lista = sem.filter(a => grads.includes(norm(a.graduacao)))
-    .sort(cmpAtleta);
-  const nomeGrads = [...new Set(lista.map(a => a.graduacao || "Sem graduação"))].join(", ");
-  const nb = Math.ceil(lista.length / total);
+  const lista = sem.filter(a => grads.includes(chaveGerador(a))).sort(cmpAtleta);
   let n = X.baterias.reduce((m, b) => Math.max(m, b.ordem), 0);
 
-  return fatiar(lista, nb).map((parte, j) => {
-    n += 1;
+  return [lista.filter(a => !a.pcd), lista.filter(a => a.pcd)].filter(l => l.length).flatMap(l => {
+    const nomeGrads = l[0].pcd ? "PCD" : [...new Set(l.map(a => a.graduacao || "Sem graduação"))].join(", ");
+    const nb = Math.ceil(l.length / total);
 
-    return {
-      nome: `Bateria ${n} — ${nomeGrads}${nb > 1 ? ` (${j + 1}/${nb})` : ""}`,
-      notas,
-      mesas: fatiar(parte, Math.min(ex.length, parte.length)).map((atl, m) => ({ examinador_id: ex[m], atletas: atl.map(a => a.id) }))
-    };
+    return fatiar(l, nb).map((parte, j) => {
+      n += 1;
+
+      return {
+        nome: `Bateria ${n} — ${nomeGrads}${nb > 1 ? ` (${j + 1}/${nb})` : ""}`,
+        notas,
+        mesas: fatiar(parte, Math.min(ex.length, parte.length)).map((atl, m) => ({ examinador_id: ex[m], atletas: atl.map(a => a.id) }))
+      };
+    });
   });
 }
 
@@ -244,7 +254,8 @@ function previaHTML(X, plano) {
 
   return `<div class="previa">
     <h3>Prévia: ${plano.length} bateria(s)</h3>
-    ${plano.length > 1 ? `<p class="mut peq">Os atletas escolhidos passam do limite por bateria, então foram divididos em ${plano.length} baterias equilibradas.</p>` : ""}
+    ${plano.some(b => / \(1\/\d+\)$/.test(b.nome)) ? `<p class="mut peq">Os atletas escolhidos passam do limite por bateria, então foram divididos em baterias equilibradas.</p>` : ""}
+    ${plano.length > 1 && plano.some(b => b.nome.includes("— PCD")) && plano.some(b => !b.nome.includes("— PCD")) ? `<p class="mut peq">Os atletas PCD ficam numa bateria separada dos demais.</p>` : ""}
     ${poucas ? `<div class="aviso ouro">${poucas} bateria(s) ficaram com menos de 3 avaliadores: nelas o atleta repete avaliador em alguma fase.</div>` : ""}
     ${plano.map(b => {
       const qtd = b.mesas.reduce((s, m) => s + m.atletas.length, 0);
@@ -265,6 +276,7 @@ function ligarGerador(X, el, sem) {
   const resumo = () => {
     const marc = $$("[data-grad]", el).filter(x => x.checked);
     const qtd = marc.reduce((s, x) => s + Number(x.dataset.qtd), 0);
+    const qPcd = marc.filter(x => x.dataset.grad === "pcd").reduce((s, x) => s + Number(x.dataset.qtd), 0);
     const total = parseInt($("#gTotal", el).value, 10);
     const ex = $$("[data-ex]", el).filter(x => x.checked).length;
     const r = $("#gResumo", el);
@@ -278,12 +290,14 @@ function ligarGerador(X, el, sem) {
       return;
     }
 
-    const nb = total > 0 ? Math.ceil(qtd / total) : 1;
-    const porB = Math.ceil(qtd / nb);
+    const partes = [qtd - qPcd, qPcd].filter(Boolean);
+    const nb = partes.reduce((s, q) => s + (total > 0 ? Math.ceil(q / total) : 1), 0);
+    const porB = Math.max(...partes.map(q => Math.ceil(q / (total > 0 ? Math.ceil(q / total) : 1))));
 
     r.innerHTML = `<b>${qtd}</b> atleta(s) nas graduações marcadas` +
       (total > 0 ? ` → <b>${nb}</b> bateria(s) de até ${porB} atletas` : "") +
-      (ex ? ` · cerca de <b>${Math.ceil(porB / ex)}</b> atleta(s) por grupo com ${ex} avaliador(es).` : ".");
+      (ex ? ` · cerca de <b>${Math.ceil(porB / ex)}</b> atleta(s) por grupo com ${ex} avaliador(es)` : "") +
+      (qPcd && qtd > qPcd ? ". Os atletas PCD ficam numa bateria separada." : ".");
   };
 
   $$("[data-grad]", el).forEach(x => x.addEventListener("change", () => {
@@ -291,7 +305,7 @@ function ligarGerador(X, el, sem) {
     const kum = $('[data-gnota="kumite"]', el);
 
     if (kum && marc.length) {
-      kum.checked = !marc.every(i => semKumite(i.dataset.grad));
+      kum.checked = !marc.every(i => i.dataset.branca === "1");
       kum.dataset.sujo = "1";
     }
   }));
