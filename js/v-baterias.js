@@ -57,6 +57,7 @@ function renderLista(X, el) {
   const topo = `<div class="cabeca"><div><h1>Baterias</h1>
       <p class="mut">${rel ? "Lista dos atletas por bateria, com presença." : "Divida os atletas em grupos, inicie e gire os grupos entre os avaliadores."}</p></div>
       ${!rel ? `<div class="linha quebra">${X.baterias.length ? `<button type="button" class="btn alt" id="btnPdfBat">${ICONE.baixar} Baixar PDF</button>` : ""}
+        <button type="button" class="btn alt" id="btnAvaliadores">${ICONE.atletas} Definir avaliadores</button>
         <button type="button" class="btn alt" id="btnEspecial">${ICONE.mais} Criar bateria especial</button>
         <button type="button" class="btn" id="btnGerar">${ICONE.bateria} ${ui.gerar ? "Fechar" : "Gerar baterias"}</button></div>` : ""}</div>
     <div class="seg vista-bat" role="tablist">
@@ -85,6 +86,7 @@ function renderLista(X, el) {
   ligarVista(X, el);
 
   $("#btnEspecial", el).onclick = () => bateriaEspecial(X);
+  $("#btnAvaliadores", el).onclick = () => definirAvaliadores(X);
 
   const pdfBat = $("#btnPdfBat", el);
 
@@ -186,7 +188,7 @@ function geradorHTML(X, sem) {
       <input type="number" min="1" max="999" inputmode="numeric" data-k="ger:total" id="gTotal" placeholder="ex.: 50"></label>
     <p class="mut peq" id="gResumo">Marque as graduações para ver quantos atletas entram.</p>
     <fieldset class="caixa"><legend>Avaliadores</legend>
-      <div class="chips">${X.membros.map(m => `<label class="chk"><input type="checkbox" data-k="ger:ex:${m.user_id}" data-ex="${m.user_id}" checked> ${esc(m.nome || m.email)}</label>`).join("")}</div>
+      ${chipsAvaliadores(X, "ex", "ger:ex:")}
       <p class="mut peq">Os atletas da bateria são divididos igualmente entre os avaliadores (ex.: 50 atletas ÷ 10 avaliadores = grupos de 5). Os grupos giram entre os avaliadores: Kihon, Katá e Kumitê com avaliadores diferentes. Atletas da mesma graduação ficam juntos no mesmo grupo sempre que possível.</p>
     </fieldset>
     <div class="linha quebra">
@@ -622,6 +624,70 @@ function ligarLinhas(X, el) {
   });
 }
 
+const padrao = X => (X.ex.avaliadores || []).filter(id => X.membros.some(m => m.user_id === id));
+
+function chipsAvaliadores(X, attr, chave = "") {
+  const pad = padrao(X);
+  const nome = m => esc(m.nome || m.email);
+  const chip = (m, marcado, rotulo) => `<label class="chk"><input type="checkbox" ${chave ? `data-k="${chave}${m.user_id}"` : ""} data-${attr}="${m.user_id}" ${marcado ? "checked" : ""}> ${rotulo}</label>`;
+
+  if (!pad.length) {
+    return `<div class="chips">${X.membros.map(m => chip(m, true, nome(m))).join("")}</div>`;
+  }
+
+  const fora = X.membros.filter(m => !pad.includes(m.user_id));
+
+  return `<div class="chips">${pad.map((id, i) => chip(X.membros.find(m => m.user_id === id), true, `<b class="num-av">${i + 1}</b> ${nome(X.membros.find(m => m.user_id === id))}`)).join("")}${fora.map(m => chip(m, false, nome(m))).join("")}</div>
+    <p class="mut peq">Já marcados conforme os <b>avaliadores padrão</b>: o número é a posição de cada um (Avaliador 1, 2, 3…).</p>`;
+}
+
+function definirAvaliadores(X) {
+  const pad = padrao(X);
+  const n = X.membros.length;
+
+  modal({
+    titulo: "Definir avaliadores",
+    corpo: `<div class="pilha">
+      <p class="mut peq">Escolha quem avalia neste exame e em qual posição cada um fica. Toda bateria nova já vem com esses avaliadores, nessa ordem: o Avaliador 1 recebe o Grupo 1, o Avaliador 2 recebe o Grupo 2 e assim por diante. Ainda dá para mudar em cada bateria.</p>
+      <ul class="lista def-av">${X.membros.map(m => {
+        const pos = pad.indexOf(m.user_id) + 1;
+
+        return `<li class="item"><b class="cresce">${esc(m.nome || m.email)}</b>
+          <select data-pos="${m.user_id}" aria-label="Posição de ${esc(m.nome || m.email)}">
+            <option value="">Não avalia</option>
+            ${Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${pos === i + 1 ? "selected" : ""}>Avaliador ${i + 1}</option>`).join("")}
+          </select></li>`;
+      }).join("")}</ul>
+    </div>`,
+    acoes: [
+      { texto: "Cancelar", classe: "alt" },
+      {
+        texto: "Salvar",
+        onClick: async d => {
+          const escolhas = $$("[data-pos]", d).filter(s => s.value).map(s => ({ id: s.dataset.pos, pos: Number(s.value) }));
+          const repetida = escolhas.find((e, i) => escolhas.findIndex(o => o.pos === e.pos) !== i);
+
+          if (repetida) {
+            toast(`Dois professores estão como Avaliador ${repetida.pos}. Cada posição só pode ter um.`, "erro");
+            return false;
+          }
+
+          const lista = escolhas.sort((a, b) => a.pos - b.pos).map(e => e.id);
+          const { error } = await sb.from("exames").update({ avaliadores: lista }).eq("id", X.id);
+
+          if (error) {
+            throw error;
+          }
+
+          X.ex.avaliadores = lista;
+          toast(lista.length ? `Avaliadores padrão salvos (${lista.length}).` : "Avaliadores padrão removidos: as baterias voltam a vir com todos os professores.");
+          await atualizar(X);
+        }
+      }
+    ]
+  });
+}
+
 function bateriaEspecial(X) {
   const livres = X.atletas.filter(a => !a.bateria_id).sort(cmpAtleta);
   const n = proximaOrdem(X);
@@ -647,7 +713,7 @@ function bateriaEspecial(X) {
         <div class="chips">${FASES.map(c => `<label class="chk"><input type="checkbox" data-enota="${c}" checked> ${COMP[c]}</label>`).join("")}</div>
         <p class="mut peq">A faixa branca nunca faz Kumitê, mesmo que ele esteja marcado.</p></fieldset>
       <fieldset class="caixa"><legend>Avaliadores</legend>
-        <div class="chips">${X.membros.map(m => `<label class="chk"><input type="checkbox" data-eex="${m.user_id}" checked> ${esc(m.nome || m.email)}</label>`).join("")}</div>
+        ${chipsAvaliadores(X, "eex")}
         <p class="mut peq">Os atletas escolhidos são divididos igualmente entre os avaliadores marcados.</p></fieldset>
     </div>`,
     acoes: [
