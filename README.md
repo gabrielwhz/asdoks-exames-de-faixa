@@ -70,7 +70,7 @@ Exames de faixa de karatê com todos os professores conectados ao mesmo tempo. C
 | 🤖 **Android** | **[Baixar para Android](https://github.com/gabrielwhz/asdoks-exames-de-faixa/releases/latest/download/Exame-de-Faixa-Android.apk)** |
 | 🪟 **Windows** | **[Baixar para Windows](https://github.com/gabrielwhz/asdoks-exames-de-faixa/releases/latest/download/Exame-de-Faixa-win-x64.exe)** |
 | 🍎 **Mac** | **[Baixar para Mac](https://github.com/gabrielwhz/asdoks-exames-de-faixa/releases/latest/download/Exame-de-Faixa-mac-universal.dmg)** |
-| 📱 **iPhone e iPad** | Abra **[o site](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** no Safari → **Compartilhar** → **Adicionar à Tela de Início** |
+| 📱 **iPhone e iPad** | Abra **[o site](https://gabrielwhz.github.io/asdoks-exames-de-faixa/)** no Safari ou Chrome → **Compartilhar** → **Adicionar à Tela de Início** |
 
 > Se aparecer aviso de aplicativo desconhecido, escolha **instalar** ou **abrir mesmo assim**.
 
